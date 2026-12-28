@@ -41,7 +41,7 @@ async function githubRequest(
   method: "GET" | "POST",
   body?: unknown,
 ): Promise<unknown> {
-  const response = await fetch(url, {
+  const init: RequestInit = {
     method,
     headers: {
       accept: "application/vnd.github+json",
@@ -49,9 +49,14 @@ async function githubRequest(
       "content-type": "application/json",
       "x-github-api-version": "2022-11-28",
     },
-    body: body === undefined ? undefined : JSON.stringify(body),
     signal: AbortSignal.timeout(20000),
-  });
+  };
+
+  if (body !== undefined) {
+    init.body = JSON.stringify(body);
+  }
+
+  const response = await fetch(url, init);
 
   if (!response.ok) {
     const error = new Error(`GitHub API request failed with status ${response.status}.`);
