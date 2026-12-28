@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
+import { clearConversation, loadConversation, saveConversation } from "./conversation-storage.js";
 import RepositoryWorkspace from "./RepositoryWorkspace.js";
 
 type Message = {
@@ -20,7 +21,8 @@ function createId(): string {
 }
 
 export default function App() {
-  const [messages, setMessages] = useState<Message[]>([]);
+  const [messages, setMessages] = useState<Message[]>(loadConversation);
+  const [storageWarning, setStorageWarning] = useState(false);
   const [input, setInput] = useState("");
   const [isSending, setIsSending] = useState(false);
   const [error, setError] = useState("");
@@ -29,6 +31,15 @@ export default function App() {
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: "smooth" });
+  }, [messages]);
+
+  useEffect(() => {
+    const timeoutId = window.setTimeout(() => {
+      const saved = saveConversation(messages.filter((message) => message.content.length > 0));
+      setStorageWarning(!saved);
+    }, 300);
+
+    return () => window.clearTimeout(timeoutId);
   }, [messages]);
 
   useEffect(() => () => abortRef.current?.abort(), []);
@@ -167,7 +178,24 @@ export default function App() {
           <span className="brand-mark">I</span>
           <span>Independent AI</span>
         </a>
-        <span className="status"><i /> AI WORKSPACE</span>
+        <div className="topbar-actions">
+          <span className="status"><i /> AI WORKSPACE</span>
+          {messages.length > 0 && (
+            <button
+              className="history-clear-button"
+              type="button"
+              onClick={() => {
+                if (!window.confirm("이 기기에 저장된 대화 기록을 삭제할까?")) return;
+                clearConversation();
+                setMessages([]);
+                setError("");
+                setStorageWarning(false);
+              }}
+            >
+              대화 삭제
+            </button>
+          )}
+        </div>
       </header>
 
       <section className="conversation" aria-live="polite">
@@ -216,6 +244,7 @@ export default function App() {
 
       <footer className="composer-wrap">
         {error && <p className="error-message">{error}</p>}
+        {storageWarning && <p className="error-message">대화를 이 기기에 저장하지 못했어. 브라우저 저장 공간을 확인해 줘.</p>}
         <form className="composer" onSubmit={sendMessage}>
           <textarea
             value={input}
@@ -237,7 +266,7 @@ export default function App() {
             <button className="send-button" type="submit" disabled={!input.trim()} aria-label="메시지 전송">↑</button>
           )}
         </form>
-        <p className="disclaimer">Independent AI는 실수를 할 수 있어. 중요한 결과는 검증해 줘.</p>
+        <p className="disclaimer">대화는 이 기기의 브라우저에 저장돼. Independent AI는 실수를 할 수 있어. 중요한 결과는 검증해 줘.</p>
       </footer>
     </main>
   );
