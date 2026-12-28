@@ -186,7 +186,6 @@ export async function registerGitHubOAuthRoutes(app: FastifyInstance): Promise<v
             "/api/agent/github/oauth/callback",
             env.APP_BASE_URL,
           ).toString(),
-          state: parsed.data.state,
         }),
         signal: AbortSignal.timeout(15000),
       });
