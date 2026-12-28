@@ -303,7 +303,6 @@ export async function registerAgentRoutes(app: FastifyInstance): Promise<void> {
           );
         } catch (error) {
           request.log.warn({ err: error }, "Could not finalize persistent agent history");
-          historySaved = false;
         }
       }
 
