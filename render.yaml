@@ -12,17 +12,9 @@ services:
         value: production
       - key: DATABASE_URL
         sync: false
-      - key: MODEL_API_KEY
-        sync: false
       - key: MODEL_API_BASE_URL
         value: https://openrouter.ai/api/v1
       - key: MODEL_NAME
         value: openai/gpt-4o-mini
-      - key: GITHUB_OAUTH_CLIENT_ID
-        sync: false
-      - key: GITHUB_OAUTH_CLIENT_SECRET
-        sync: false
       - key: GITHUB_SESSION_SECRET
         generateValue: true
-      - key: APP_BASE_URL
-        sync: false
