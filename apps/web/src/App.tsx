@@ -24,6 +24,7 @@ export default function App() {
   const [messages, setMessages] = useState<Message[]>(loadConversation);
   const [storageWarning, setStorageWarning] = useState(false);
   const [input, setInput] = useState("");
+  const [chatMode, setChatMode] = useState<"general" | "ui_design">("general");
   const [isSending, setIsSending] = useState(false);
   const [error, setError] = useState("");
   const abortRef = useRef<AbortController | null>(null);
@@ -70,6 +71,7 @@ export default function App() {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({
+          mode: chatMode,
           messages: nextMessages.map(({ role, content: text }) => ({
             role,
             content: text,
@@ -218,6 +220,12 @@ export default function App() {
               <button type="button" onClick={() => setInput("복잡한 작업을 실행 가능한 단계로 나눠 줘.")}>
                 <span>◇</span> 작업 계획
               </button>
+              <button type="button" onClick={() => {
+                setChatMode("ui_design");
+                setInput("모바일과 데스크톱에서 모두 완성도 높은 UI를 설계하고 구현해 줘. 요구사항을 먼저 정리하고, 시각적 계층·간격·타이포그래피·색상·반응형·접근성을 고려해 실제 적용 가능한 코드로 제안해 줘.");
+              }}>
+                <span>✳</span> UI 디자인 전문
+              </button>
             </div>
           </div>
         ) : (
@@ -243,6 +251,10 @@ export default function App() {
       </section>
 
       <footer className="composer-wrap">
+        <div className="mode-switch" role="group" aria-label="AI 작업 모드">
+          <button type="button" className={chatMode === "general" ? "active" : ""} aria-pressed={chatMode === "general"} onClick={() => setChatMode("general")}>일반 대화</button>
+          <button type="button" className={chatMode === "ui_design" ? "active" : ""} aria-pressed={chatMode === "ui_design"} onClick={() => setChatMode("ui_design")}>✳ UI 전문 AI</button>
+        </div>
         {error && <p className="error-message">{error}</p>}
         {storageWarning && <p className="error-message">대화를 이 기기에 저장하지 못했어. 브라우저 저장 공간을 확인해 줘.</p>}
         <form className="composer" onSubmit={sendMessage}>
