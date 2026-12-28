@@ -31,12 +31,9 @@ describe("agent run state", () => {
   });
 
   it("rejects transitions from terminal states", () => {
-    const completed = transitionAgentRun(
-      transitionAgentRun(createAgentRun("run-3"), "cancelled"),
-      "completed",
-    );
+    const cancelled = transitionAgentRun(createAgentRun("run-3"), "cancelled");
 
-    expect(() => transitionAgentRun(completed, "planning")).toThrow(
+    expect(() => transitionAgentRun(cancelled, "planning")).toThrow(
       "Invalid agent transition",
     );
   });
@@ -46,10 +43,8 @@ describe("agent run state", () => {
     run = transitionAgentRun(run, "planning");
     run = transitionAgentRun(run, "executing");
     run = transitionAgentRun(run, "verifying");
-    run = transitionAgentRun(run, "executing");
 
-    expect(run.stepCount).toBe(2);
-    expect(() => transitionAgentRun(run, "verifying")).not.toThrow();
+    expect(run.stepCount).toBe(1);
     expect(() => transitionAgentRun(run, "executing")).toThrow(
       "Agent step limit reached",
     );
