@@ -3,6 +3,7 @@ import { z } from "zod";
 import { getGitHubSessionForRequest } from "./github-oauth-routes.js";
 
 const GITHUB_API = "https://api.github.com";
+const NO_CHECKS_GRACE_PERIOD_MS = 5 * 60 * 1000;
 
 type GitHubObject = Record<string, unknown>;
 
@@ -57,7 +58,12 @@ function summarizeCheckRun(value: unknown): Record<string, unknown> | null {
   return { name, status, conclusion, htmlUrl, detailsUrl };
 }
 
-export function deriveVerificationState(checkRuns: Array<Record<string, unknown>>, combinedState: string, statusCount: number): string {
+export function deriveVerificationState(
+  checkRuns: Array<Record<string, unknown>>,
+  combinedState: string,
+  statusCount: number,
+  noChecksGracePeriodElapsed = false,
+): string {
   if (combinedState === "failure" || combinedState === "error") return "failure";
 
   if (checkRuns.some((check) =>
@@ -117,6 +123,9 @@ export async function registerGitHubChecksRoutes(app: FastifyInstance): Promise<
       );
       const head = isRecord(pullRequest) ? pullRequest.head : undefined;
       const headSha = readString(head, "sha");
+      const createdAtMs = Date.parse(readString(pullRequest, "created_at"));
+      const noChecksGracePeriodElapsed = Number.isFinite(createdAtMs) &&
+        Date.now() - createdAtMs >= NO_CHECKS_GRACE_PERIOD_MS;
 
       const [checksBody, statusBody] = await Promise.all([
         githubGet(
@@ -155,7 +164,12 @@ export async function registerGitHubChecksRoutes(app: FastifyInstance): Promise<
       return reply.send({
         pullRequest: number,
         headSha,
-        state: deriveVerificationState(checkRuns, combinedState, contexts.length),
+        state: deriveVerificationState(
+          checkRuns,
+          combinedState,
+          contexts.length,
+          noChecksGracePeriodElapsed,
+        ),
         combinedState,
         checkRuns,
         statuses: contexts,
