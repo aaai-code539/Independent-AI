@@ -133,7 +133,16 @@ export default function App() {
         );
       }
     } catch (cause) {
-      if (cause instanceof Error && cause.name === "AbortError") return;
+      if (cause instanceof Error && cause.name === "AbortError") {
+        setMessages((current) =>
+          current.map((item) =>
+            item.id === assistantMessage.id
+              ? { ...item, content: item.content || "응답이 중지됐어." }
+              : item,
+          ),
+        );
+        return;
+      }
       const message =
         cause instanceof Error ? cause.message : "알 수 없는 오류가 발생했어.";
       setError(message);
