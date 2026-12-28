@@ -10,8 +10,8 @@ const envSchema = z.object({
   MODEL_REQUEST_TIMEOUT_MS: z.coerce.number().int().min(1000).max(120000).default(60000),
   GITHUB_OAUTH_CLIENT_ID: z.string().optional(),
   GITHUB_OAUTH_CLIENT_SECRET: z.string().optional(),
-  GITHUB_SESSION_SECRET: z.string().min(32).optional(),
-  APP_BASE_URL: z.string().url().optional(),
+  GITHUB_SESSION_SECRET: z.preprocess((value) => value === "" ? undefined : value, z.string().min(32).optional()),
+  APP_BASE_URL: z.preprocess((value) => value === "" ? undefined : value, z.string().url().optional()),
 });
 
 const parsed = envSchema.safeParse(process.env);
