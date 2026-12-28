@@ -208,7 +208,7 @@ export async function registerApplyChangesRoutes(app: FastifyInstance): Promise<
           const encodedPath = change.path.split("/").map(encodeURIComponent).join("/");
           const fileData = await githubRequest(
             session.token,
-            apiUrl(input.owner, input.repo, `/contents/${encodedPath}?ref=${encodeURIComponent(baseRef)}`),
+            apiUrl(input.owner, input.repo, `/contents/${encodedPath}?ref=${encodeURIComponent(baseCommitSha)}`),
             "GET",
           );
 
