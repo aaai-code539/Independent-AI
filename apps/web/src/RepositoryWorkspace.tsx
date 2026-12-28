@@ -25,6 +25,13 @@ type GitHubSessionStatus = {
   login?: string;
 };
 
+type VerificationCheck = {
+  name: string;
+  status: string;
+  conclusion: string | null;
+  htmlUrl: string | null;
+};
+
 type RepositoryWorkspaceProps = {
   apiBase: string;
 };
@@ -126,6 +133,11 @@ export default function RepositoryWorkspace({
   const [isApplying, setIsApplying] = useState(false);
   const [applyError, setApplyError] = useState("");
   const [pullRequestUrl, setPullRequestUrl] = useState("");
+  const [pullRequestNumber, setPullRequestNumber] = useState<number | null>(null);
+  const [verificationState, setVerificationState] = useState<"pending" | "success" | "failure" | null>(null);
+  const [verificationChecks, setVerificationChecks] = useState<VerificationCheck[]>([]);
+  const [isLoadingChecks, setIsLoadingChecks] = useState(false);
+  const [verificationError, setVerificationError] = useState("");
 
 
   useEffect(() => {
@@ -308,15 +320,65 @@ export default function RepositoryWorkspace({
       }
 
       const body: unknown = await response.json();
-      if (!isRecord(body) || body.status !== "pull_request_created" || !isRecord(body.pullRequest) || typeof body.pullRequest.url !== "string") {
-        throw new Error("GitHub 응답에서 Pull Request 주소를 찾지 못했어.");
+      if (
+        !isRecord(body) ||
+        body.status !== "pull_request_created" ||
+        !isRecord(body.pullRequest) ||
+        typeof body.pullRequest.url !== "string" ||
+        typeof body.pullRequest.number !== "number"
+      ) {
+        throw new Error("GitHub 응답에서 Pull Request 정보를 찾지 못했어.");
       }
 
       setPullRequestUrl(body.pullRequest.url);
+      setPullRequestNumber(body.pullRequest.number);
     } catch (cause) {
       setApplyError(cause instanceof Error ? cause.message : "GitHub에 변경사항을 적용하지 못했어.");
     } finally {
       setIsApplying(false);
+    }
+  }
+
+
+  async function refreshPullRequestChecks(): Promise<void> {
+    if (!pullRequestNumber || isLoadingChecks) return;
+
+    setIsLoadingChecks(true);
+    setVerificationError("");
+
+    try {
+      const response = await fetch(
+        `${apiBase}/api/agent/github/repository/${encodeURIComponent(owner.trim())}/${encodeURIComponent(repository.trim())}/pulls/${pullRequestNumber}/checks`,
+        { credentials: "include" },
+      );
+
+      if (!response.ok) {
+        throw new Error(await getApiError(response, `검증 상태 조회 실패 (${response.status})`));
+      }
+
+      const body: unknown = await response.json();
+      if (!isRecord(body) || !["pending", "success", "failure"].includes(String(body.state)) || !Array.isArray(body.checkRuns)) {
+        throw new Error("GitHub 검증 응답 형식이 올바르지 않아.");
+      }
+
+      const checks = body.checkRuns.flatMap((item): VerificationCheck[] => {
+        if (!isRecord(item) || typeof item.name !== "string" || typeof item.status !== "string") return [];
+        return [{
+          name: item.name,
+          status: item.status,
+          conclusion: typeof item.conclusion === "string" ? item.conclusion : null,
+          htmlUrl: typeof item.htmlUrl === "string" && item.htmlUrl.startsWith("https://github.com/")
+            ? item.htmlUrl
+            : null,
+        }];
+      });
+
+      setVerificationState(body.state as "pending" | "success" | "failure");
+      setVerificationChecks(checks);
+    } catch (cause) {
+      setVerificationError(cause instanceof Error ? cause.message : "검증 상태를 불러오지 못했어.");
+    } finally {
+      setIsLoadingChecks(false);
     }
   }
 
@@ -507,7 +569,37 @@ export default function RepositoryWorkspace({
               )}
               {applyError && <p className="repo-error">{applyError}</p>}
               {pullRequestUrl && (
-                <p className="proposal-success">Draft PR 생성 완료 · <a href={pullRequestUrl} target="_blank" rel="noreferrer">GitHub에서 검토하기</a></p>
+                <>
+                  <p className="proposal-success">Draft PR 생성 완료 · <a href={pullRequestUrl} target="_blank" rel="noreferrer">GitHub에서 검토하기</a></p>
+                  <button
+                    className="repo-checks-button"
+                    type="button"
+                    onClick={() => void refreshPullRequestChecks()}
+                    disabled={isLoadingChecks}
+                  >
+                    {isLoadingChecks ? "GitHub Actions 확인 중…" : "테스트·검증 상태 새로고침"}
+                  </button>
+                  {verificationError && <p className="repo-error">{verificationError}</p>}
+                  {verificationState && (
+                    <div className="verification-result" aria-live="polite">
+                      <strong>
+                        {verificationState === "success" ? "검증 통과" : verificationState === "failure" ? "검증 실패" : "검증 진행 중"}
+                      </strong>
+                      {verificationChecks.length > 0 ? (
+                        <ul>
+                          {verificationChecks.map((check, index) => (
+                            <li key={`${check.name}-${index}`}>
+                              <span>{check.name}: {check.conclusion ?? check.status}</span>
+                              {check.htmlUrl && <a href={check.htmlUrl} target="_blank" rel="noreferrer">로그 보기</a>}
+                            </li>
+                          ))}
+                        </ul>
+                      ) : (
+                        <p>아직 GitHub Actions 검사 결과가 없어. 잠시 후 다시 확인해 줘.</p>
+                      )}
+                    </div>
+                  )}
+                </>
               )}
               {proposal.changes.length > 0 && (
                 <button
