@@ -4,6 +4,8 @@ import { registerChatRoutes } from "./chat/routes.js";
 import { registerAgentRoutes } from "./agent/routes.js";
 import { registerRepositoryRoutes } from "./agent/repository-routes.js";
 import { registerChangeProposalRoutes } from "./agent/change-proposal-routes.js";
+import { registerGitHubOAuthRoutes } from "./agent/github-oauth-routes.js";
+import { registerApplyChangesRoutes } from "./agent/apply-changes-routes.js";
 
 const app = Fastify({
   logger: true,
@@ -19,6 +21,8 @@ await registerChatRoutes(app);
 await registerAgentRoutes(app);
 await registerRepositoryRoutes(app);
 await registerChangeProposalRoutes(app);
+await registerGitHubOAuthRoutes(app);
+await registerApplyChangesRoutes(app);
 
 try {
   await app.listen({ port: env.PORT, host: env.HOST });
