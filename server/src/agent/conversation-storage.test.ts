@@ -59,7 +59,7 @@ describe("parseConversation", () => {
 
 
 describe("parseAgentRuns", () => {
-  it("accepts bounded run records and drops malformed entries", async () => {
+  it("accepts bounded run records and drops malformed entries", () => {
     const parsed = parseAgentRuns(JSON.stringify([
       {
         id: "run-1",
@@ -80,7 +80,7 @@ describe("parseAgentRuns", () => {
     expect(parsed[0]?.summary).toBe("Updated validation plan");
   });
 
-  it("rejects malformed and oversized run history payloads", async () => {
+  it("rejects malformed and oversized run history payloads", () => {
     expect(parseAgentRuns("{broken")).toEqual([]);
     expect(parseAgentRuns("x".repeat(250_001))).toEqual([]);
   });
