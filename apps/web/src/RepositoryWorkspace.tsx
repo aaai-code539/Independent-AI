@@ -371,10 +371,11 @@ export default function RepositoryWorkspace({
     });
   }
 
-  async function generateProposal(): Promise<void> {
+  async function generateProposal(taskInput = task): Promise<void> {
     if (isGenerating) return;
+    const normalizedTask = taskInput.trim();
 
-    if (!task.trim() || selectedPaths.length === 0) {
+    if (!normalizedTask || selectedPaths.length === 0) {
       setProposalError("수정할 내용과 파일을 먼저 선택해 줘.");
       return;
     }
@@ -389,7 +390,7 @@ export default function RepositoryWorkspace({
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({
-          task: task.trim(),
+          task: normalizedTask,
           repository: {
             owner: owner.trim(),
             repo: repository.trim(),
@@ -414,6 +415,26 @@ export default function RepositoryWorkspace({
     }
   }
 
+
+
+  async function generateRepairProposal(): Promise<void> {
+    if (!ciDiagnosis || isGenerating || isDiagnosing) return;
+
+    const repairTask = [
+      task.trim(),
+      "GitHub Actions 검증 실패를 수정해 줘.",
+      `실패 분석 요약: ${ciDiagnosis.summary}`,
+      "가능한 원인:",
+      ...ciDiagnosis.likelyCauses.map((item) => `- ${item}`),
+      "권장 조치:",
+      ...ciDiagnosis.nextActions.map((item) => `- ${item}`),
+      "추측을 사실로 취급하지 말고, 선택한 파일 안에서 확인 가능한 문제만 수정해 줘.",
+    ].filter(Boolean).join("\n\n");
+
+    setTask(repairTask);
+    setProposalError("");
+    await generateProposal(repairTask);
+  }
 
   async function applyProposal(): Promise<void> {
     if (!proposal || proposal.changes.length === 0 || isApplying) return;
@@ -853,6 +874,14 @@ export default function RepositoryWorkspace({
                               <ol>{ciDiagnosis.nextActions.map((item, index) => <li key={index}>{item}</li>)}</ol>
                             </>
                           )}
+                          <button
+                            className="repo-repair-button"
+                            type="button"
+                            onClick={() => void generateRepairProposal()}
+                            disabled={isGenerating || isDiagnosing || selectedPaths.length === 0}
+                          >
+                            실패 분석을 바탕으로 수정안 생성
+                          </button>
                         </div>
                       )}
                     </>
