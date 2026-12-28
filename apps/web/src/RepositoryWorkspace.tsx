@@ -23,6 +23,14 @@ type GitHubSessionStatus = {
   configured: boolean;
   connected: boolean;
   login?: string;
+  authMode?: "oauth_app" | "github_app";
+  workflowDispatchEnabled?: boolean;
+};
+
+type GitHubWorkflow = {
+  id: number;
+  name: string;
+  path: string;
 };
 
 type VerificationCheck = {
@@ -215,6 +223,13 @@ export default function RepositoryWorkspace({
   const [ciDiagnosis, setCiDiagnosis] = useState<CiDiagnosis | null>(null);
   const [isDiagnosing, setIsDiagnosing] = useState(false);
   const [diagnosisError, setDiagnosisError] = useState("");
+  const [availableWorkflows, setAvailableWorkflows] = useState<GitHubWorkflow[]>([]);
+  const [selectedWorkflowId, setSelectedWorkflowId] = useState("");
+  const [workflowInputsJson, setWorkflowInputsJson] = useState("{}");
+  const [isLoadingWorkflows, setIsLoadingWorkflows] = useState(false);
+  const [isDispatchingWorkflow, setIsDispatchingWorkflow] = useState(false);
+  const [workflowDispatchError, setWorkflowDispatchError] = useState("");
+  const [workflowDispatchMessage, setWorkflowDispatchMessage] = useState("");
 
 
   useEffect(() => {
@@ -234,6 +249,8 @@ export default function RepositoryWorkspace({
             configured: body.configured,
             connected: body.connected,
             login: typeof body.login === "string" ? body.login : undefined,
+            authMode: body.authMode === "github_app" ? "github_app" : "oauth_app",
+            workflowDispatchEnabled: body.workflowDispatchEnabled === true,
           });
         }
       } catch (cause) {
@@ -283,6 +300,10 @@ export default function RepositoryWorkspace({
     setVerificationStatuses([]);
     setHasLoadedChecks(false);
     setVerificationError("");
+    setAvailableWorkflows([]);
+    setSelectedWorkflowId("");
+    setWorkflowDispatchError("");
+    setWorkflowDispatchMessage("");
   }
 
   async function createAgentPlan(): Promise<void> {
@@ -528,6 +549,8 @@ export default function RepositoryWorkspace({
       setPullRequestUrl(body.pullRequest.url);
       setPullRequestNumber(body.pullRequest.number);
       setVerificationState("pending");
+      setHasLoadedChecks(false);
+      void loadAvailableWorkflows();
     } catch (cause) {
       setApplyError(cause instanceof Error ? cause.message : "GitHub에 변경사항을 적용하지 못했어.");
     } finally {
@@ -535,6 +558,125 @@ export default function RepositoryWorkspace({
     }
   }
 
+
+  async function loadAvailableWorkflows(): Promise<void> {
+    setIsLoadingWorkflows(true);
+    setWorkflowDispatchError("");
+    setWorkflowDispatchMessage("");
+    try {
+      const response = await fetch(
+        `${apiBase}/api/agent/github/repository/${encodeURIComponent(owner.trim())}/${encodeURIComponent(repository.trim())}/workflows`,
+        { credentials: "include" },
+      );
+      if (!response.ok) {
+        throw new Error(await getApiError(response, `워크플로 목록 조회 실패 (${response.status})`));
+      }
+
+      const body: unknown = await response.json();
+      if (!isRecord(body) || !Array.isArray(body.workflows)) {
+        throw new Error("GitHub 워크플로 목록 응답 형식이 올바르지 않아.");
+      }
+
+      const workflows = body.workflows.flatMap((item): GitHubWorkflow[] => {
+        if (
+          !isRecord(item) ||
+          typeof item.id !== "number" ||
+          typeof item.name !== "string" ||
+          typeof item.path !== "string"
+        ) {
+          return [];
+        }
+        return [{ id: item.id, name: item.name, path: item.path }];
+      });
+      setAvailableWorkflows(workflows);
+      setSelectedWorkflowId((current) =>
+        workflows.some((workflow) => String(workflow.id) === current)
+          ? current
+          : workflows[0] ? String(workflows[0].id) : "",
+      );
+      if (workflows.length === 0) {
+        setWorkflowDispatchMessage("이 저장소에 활성화된 GitHub Actions 워크플로가 없어.");
+      }
+    } catch (cause) {
+      setWorkflowDispatchError(
+        cause instanceof Error ? cause.message : "GitHub 워크플로 목록을 불러오지 못했어.",
+      );
+    } finally {
+      setIsLoadingWorkflows(false);
+    }
+  }
+
+  async function dispatchSelectedWorkflow(): Promise<void> {
+    if (!pullRequestNumber || !selectedWorkflowId || isDispatchingWorkflow) return;
+
+    let workflowInputs: Record<string, string>;
+    try {
+      const parsed: unknown = JSON.parse(workflowInputsJson);
+      if (!isRecord(parsed) || !Object.values(parsed).every((value) => typeof value === "string")) {
+        throw new Error("입력값은 문자열만 포함하는 JSON 객체여야 해.");
+      }
+      workflowInputs = parsed as Record<string, string>;
+    } catch (cause) {
+      setWorkflowDispatchError(
+        cause instanceof Error ? cause.message : "워크플로 입력 JSON을 확인해 줘.",
+      );
+      return;
+    }
+
+    const selected = availableWorkflows.find(
+      (workflow) => String(workflow.id) === selectedWorkflowId,
+    );
+    if (!selected) {
+      setWorkflowDispatchError("실행할 워크플로를 다시 선택해 줘.");
+      return;
+    }
+
+    const confirmed = window.confirm(
+      `'${selected.name}' 워크플로를 ${owner}/${repository} 저장소의 Independent AI Draft PR 브랜치에서 실행할까? 저장소가 정의한 코드가 GitHub Actions에서 실행돼.`,
+    );
+    if (!confirmed) return;
+
+    setIsDispatchingWorkflow(true);
+    setWorkflowDispatchError("");
+    setWorkflowDispatchMessage("");
+    try {
+      const response = await fetch(
+        `${apiBase}/api/agent/github/repository/${encodeURIComponent(owner.trim())}/${encodeURIComponent(repository.trim())}/pulls/${pullRequestNumber}/dispatch-workflow`,
+        {
+          method: "POST",
+          credentials: "include",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({
+            confirmed: true,
+            workflowId: Number(selectedWorkflowId),
+            inputs: workflowInputs,
+          }),
+        },
+      );
+
+      if (!response.ok) {
+        throw new Error(await getApiError(response, `워크플로 실행 요청 실패 (${response.status})`));
+      }
+
+      const body: unknown = await response.json();
+      if (!isRecord(body) || body.status !== "dispatch_requested") {
+        throw new Error("GitHub 워크플로 실행 응답이 올바르지 않아.");
+      }
+
+      setWorkflowDispatchMessage(
+        `'${selected.name}' 실행 요청을 GitHub에 전달했어. 잠시 후 검사 상태를 새로고침해 줘.`,
+      );
+      setVerificationState("pending");
+      setHasLoadedChecks(false);
+      setCiDiagnosis(null);
+    } catch (cause) {
+      setWorkflowDispatchError(
+        cause instanceof Error ? cause.message : "GitHub 워크플로를 실행하지 못했어.",
+      );
+    } finally {
+      setIsDispatchingWorkflow(false);
+    }
+  }
 
   async function refreshPullRequestChecks(): Promise<void> {
     if (!pullRequestNumber || isLoadingChecks) return;
@@ -870,6 +1012,51 @@ export default function RepositoryWorkspace({
               {pullRequestUrl && (
                 <>
                   <p className="proposal-success">Draft PR 생성 완료 · <a href={pullRequestUrl} target="_blank" rel="noreferrer">GitHub에서 검토하기</a></p>
+                  {githubSession.workflowDispatchEnabled && (
+                    <div className="workflow-dispatch-panel">
+                      <strong>GitHub Actions 직접 실행</strong>
+                      <p>저장소에 등록된 활성 워크플로만 실행해. 실행 명령은 GitHub Actions에서 동작하며, 매번 확인이 필요해.</p>
+                      <label>
+                        실행할 워크플로
+                        <select
+                          value={selectedWorkflowId}
+                          onChange={(event) => setSelectedWorkflowId(event.target.value)}
+                          disabled={isLoadingWorkflows || isDispatchingWorkflow || availableWorkflows.length === 0}
+                        >
+                          {availableWorkflows.length === 0 && <option value="">활성 워크플로 없음</option>}
+                          {availableWorkflows.map((workflow) => (
+                            <option key={workflow.id} value={String(workflow.id)}>
+                              {workflow.name} · {workflow.path}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                      <label>
+                        워크플로 입력값 JSON (선택)
+                        <textarea
+                          value={workflowInputsJson}
+                          onChange={(event) => setWorkflowInputsJson(event.target.value)}
+                          rows={3}
+                          maxLength={9000}
+                          spellCheck={false}
+                          disabled={isDispatchingWorkflow}
+                        />
+                      </label>
+                      <div className="workflow-dispatch-actions">
+                        <button type="button" onClick={() => void loadAvailableWorkflows()} disabled={isLoadingWorkflows || isDispatchingWorkflow}>
+                          {isLoadingWorkflows ? "워크플로 불러오는 중…" : "목록 새로고침"}
+                        </button>
+                        <button type="button" onClick={() => void dispatchSelectedWorkflow()} disabled={!selectedWorkflowId || isLoadingWorkflows || isDispatchingWorkflow}>
+                          {isDispatchingWorkflow ? "GitHub에 요청 중…" : "확인 후 워크플로 실행"}
+                        </button>
+                      </div>
+                      {workflowDispatchError && <p className="repo-error">{workflowDispatchError}</p>}
+                      {workflowDispatchMessage && <p className="proposal-note">{workflowDispatchMessage}</p>}
+                    </div>
+                  )}
+                  {githubSession.connected && !githubSession.workflowDispatchEnabled && (
+                    <p className="proposal-note">현재 연결은 기존 OAuth 방식이야. 직접 워크플로 실행을 사용하려면 서버를 GitHub App 모드로 설정하고 다시 연결해야 해.</p>
+                  )}
                   <button
                     className="repo-checks-button"
                     type="button"

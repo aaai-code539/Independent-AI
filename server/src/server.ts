@@ -8,6 +8,7 @@ import { registerGitHubOAuthRoutes } from "./agent/github-oauth-routes.js";
 import { registerApplyChangesRoutes } from "./agent/apply-changes-routes.js";
 import { registerGitHubChecksRoutes } from "./agent/github-checks-routes.js";
 import { registerGitHubDiagnosisRoutes } from "./agent/github-diagnosis-routes.js";
+import { registerGitHubWorkflowRoutes } from "./agent/github-workflow-routes.js";
 
 const app = Fastify({
   logger: true,
@@ -27,6 +28,7 @@ await registerGitHubOAuthRoutes(app);
 await registerApplyChangesRoutes(app);
 await registerGitHubChecksRoutes(app);
 await registerGitHubDiagnosisRoutes(app);
+await registerGitHubWorkflowRoutes(app);
 
 try {
   await app.listen({ port: env.PORT, host: env.HOST });

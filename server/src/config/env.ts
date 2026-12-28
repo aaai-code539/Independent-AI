@@ -8,6 +8,7 @@ const envSchema = z.object({
   MODEL_API_BASE_URL: z.string().url().default("https://openrouter.ai/api/v1"),
   MODEL_NAME: z.string().min(1).default("openai/gpt-4o-mini"),
   MODEL_REQUEST_TIMEOUT_MS: z.coerce.number().int().min(1000).max(120000).default(60000),
+  GITHUB_AUTH_MODE: z.enum(["oauth_app", "github_app"]).default("oauth_app"),
   GITHUB_OAUTH_CLIENT_ID: z.string().optional(),
   GITHUB_OAUTH_CLIENT_SECRET: z.string().optional(),
   GITHUB_SESSION_SECRET: z.preprocess((value) => value === "" ? undefined : value, z.string().min(32).optional()),

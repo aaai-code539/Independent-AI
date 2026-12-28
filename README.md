@@ -54,6 +54,8 @@ The Vite development server proxies `/api` requests to the API at
 - `POST /api/agent/apply-changes` — apply an approved proposal to a new branch and open a draft PR
 - `GET /api/agent/github/repository/:owner/:repo/pulls/:number/checks` — inspect CI/check-run status for a pull request
 - `POST /api/agent/github/repository/:owner/:repo/pulls/:number/diagnose` — analyze failed check summaries with the configured model
+- `GET /api/agent/github/repository/:owner/:repo/workflows` — list active workflows (GitHub App mode)
+- `POST /api/agent/github/repository/:owner/:repo/pulls/:number/dispatch-workflow` — explicitly dispatch an active workflow on an agent-created draft PR branch (GitHub App mode)
 
 Example request:
 
@@ -89,9 +91,9 @@ configured, the apply endpoint rechecks the original blob SHAs, creates a separa
 and opens a draft pull request. It never commits directly to the selected base branch.
 
 
-### GitHub OAuth setup
+### GitHub authorization setup
 
-To enable branch creation and draft pull requests:
+The default `oauth_app` mode preserves the current public-repository workflow:
 
 1. Create a GitHub OAuth App in GitHub Developer Settings.
 2. Set the callback URL to `https://YOUR_APP_HOST/api/agent/github/oauth/callback`.
@@ -102,7 +104,17 @@ To enable branch creation and draft pull requests:
    - `APP_BASE_URL` (the public HTTPS app origin)
 4. Route `/api` through the same public origin as the web app so the HttpOnly session
    cookie is sent to the API. The OAuth app requests only the `public_repo` scope.
-5. Redeploy the server and web app.
+5. Keep `GITHUB_AUTH_MODE=oauth_app` and redeploy the server and web app.
+
+To enable on-demand execution of existing workflows, use a GitHub App instead:
+
+1. Create a GitHub App and set its callback URL to the same `/api/agent/github/oauth/callback` URL.
+2. Enable user authorization for the app and install it on the repositories you intend to use.
+3. Grant repository permissions: **Contents: read/write**, **Pull requests: read/write**, **Actions: read/write**, **Checks: read**, and **Commit statuses: read**. Metadata read is granted automatically.
+4. Set `GITHUB_AUTH_MODE=github_app`; use the GitHub App Client ID and Client Secret in the existing `GITHUB_OAUTH_CLIENT_ID` and `GITHUB_OAUTH_CLIENT_SECRET` variables.
+5. Reconnect GitHub so the user-to-server token receives the app's configured permissions. The app must also be installed on each target repository.
+
+GitHub App mode omits OAuth scopes and relies on the app's fine-grained permissions and repository installation. It does not broaden the existing OAuth App token. The workflow dispatcher lists active workflows and can dispatch only against an open draft PR authored by the connected account, with an `agent/independent-ai-` head branch in the same repository. A user must confirm each dispatch. The target workflow must support `workflow_dispatch`; the API server never executes its commands itself.
 
 The OAuth access token is stored in an encrypted, HttpOnly, Secure, SameSite=Lax cookie
 with an eight-hour application session. It is not written to the database or logged.
@@ -123,7 +135,7 @@ The API server never runs commands from a connected repository. Approved code ch
 
 The CI workflow in this repository uses GitHub-hosted runners with a 10-minute job timeout, read-only `contents` permission, no persisted checkout credentials, and dependency installation with lifecycle scripts disabled. The verifier reads GitHub check runs and commit statuses; it does not claim success when no check result exists.
 
-A dedicated on-demand runner for arbitrary repositories is not enabled yet. Triggering a workflow dispatch with a classic OAuth token requires GitHub's broader `repo` scope, so this project does not silently expand the current `public_repo` authorization. A future dedicated GitHub App with narrowly scoped Actions write permission or a separately isolated runner is required before adding on-demand command execution.
+A dedicated on-demand runner for arbitrary commands is not enabled. In GitHub App mode, the app can dispatch an existing repository workflow on an agent-created draft PR after explicit confirmation. The repository author controls the workflow contents; use this only for repositories and workflows you trust. The API server does not execute repository commands itself.
 
 ## Planned architecture
 

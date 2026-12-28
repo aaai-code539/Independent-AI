@@ -301,3 +301,36 @@
   .repo-panel { padding: 0 12px 13px; }
   .proposal-heading { align-items: flex-start; flex-direction: column; gap: 5px; }
 }
+
+.workflow-dispatch-panel {
+  display: grid;
+  gap: 12px;
+  margin: 16px 0;
+  padding: 14px;
+  border: 1px solid var(--border, #d0d7de);
+  border-radius: 12px;
+}
+.workflow-dispatch-panel > p {
+  margin: 0;
+  color: var(--muted, #656d76);
+  font-size: 0.9rem;
+}
+.workflow-dispatch-panel label {
+  display: grid;
+  gap: 6px;
+  font-size: 0.9rem;
+}
+.workflow-dispatch-panel select,
+.workflow-dispatch-panel textarea {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+}
+.workflow-dispatch-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.workflow-dispatch-actions button {
+  flex: 1 1 150px;
+}

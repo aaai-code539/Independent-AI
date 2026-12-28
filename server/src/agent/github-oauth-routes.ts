@@ -8,10 +8,13 @@ const STATE_COOKIE = "independent_ai_github_state";
 const SESSION_TTL_SECONDS = 8 * 60 * 60;
 const STATE_TTL_SECONDS = 10 * 60;
 
+export type GitHubAuthMode = "oauth_app" | "github_app";
+
 type GitHubSession = {
   token: string;
   login: string;
   expiresAt: number;
+  authMode: GitHubAuthMode;
 };
 
 const callbackQuerySchema = z.object({
@@ -84,12 +87,13 @@ function decryptSession(value: string): GitHubSession | null {
       token: z.string().min(1).max(500),
       login: z.string().min(1).max(100),
       expiresAt: z.number().int(),
+      authMode: z.enum(["oauth_app", "github_app"]).optional(),
     }).strict();
 
     const result = schema.safeParse(parsed);
     if (!result.success || result.data.expiresAt <= Date.now()) return null;
 
-    return result.data;
+    return { ...result.data, authMode: result.data.authMode ?? "oauth_app" };
   } catch {
     return null;
   }
@@ -141,7 +145,9 @@ export async function registerGitHubOAuthRoutes(app: FastifyInstance): Promise<v
       "redirect_uri",
       new URL("/api/agent/github/oauth/callback", env.APP_BASE_URL).toString(),
     );
-    authorizeUrl.searchParams.set("scope", "public_repo");
+    if (env.GITHUB_AUTH_MODE === "oauth_app") {
+      authorizeUrl.searchParams.set("scope", "public_repo");
+    }
     authorizeUrl.searchParams.set("state", state);
 
     reply.header(
@@ -197,13 +203,22 @@ export async function registerGitHubOAuthRoutes(app: FastifyInstance): Promise<v
       const tokenBody: unknown = await tokenResponse.json();
       const tokenSchema = z.object({
         access_token: z.string().min(1).max(500),
-        scope: z.string(),
+        scope: z.string().optional(),
+        expires_in: z.number().int().positive().optional(),
         error: z.string().optional(),
       });
 
       const tokenParsed = tokenSchema.safeParse(tokenBody);
-      if (!tokenParsed.success || !tokenParsed.data.scope.split(",").includes("public_repo")) {
-        throw new Error("GitHub did not grant the required public_repo permission.");
+      if (
+        !tokenParsed.success ||
+        (env.GITHUB_AUTH_MODE === "oauth_app" &&
+          !tokenParsed.data.scope?.split(",").includes("public_repo"))
+      ) {
+        throw new Error(
+          env.GITHUB_AUTH_MODE === "oauth_app"
+            ? "GitHub did not grant the required public_repo permission."
+            : "GitHub App authorization failed.",
+        );
       }
 
       const userResponse = await fetch("https://api.github.com/user", {
@@ -226,7 +241,11 @@ export async function registerGitHubOAuthRoutes(app: FastifyInstance): Promise<v
       const session: GitHubSession = {
         token: tokenParsed.data.access_token,
         login: userParsed.data.login,
-        expiresAt: Date.now() + SESSION_TTL_SECONDS * 1000,
+        expiresAt: Date.now() + Math.min(
+          tokenParsed.data.expires_in ? tokenParsed.data.expires_in * 1000 : SESSION_TTL_SECONDS * 1000,
+          SESSION_TTL_SECONDS * 1000,
+        ),
+        authMode: env.GITHUB_AUTH_MODE,
       };
 
       reply.header("set-cookie", [
@@ -252,6 +271,8 @@ export async function registerGitHubOAuthRoutes(app: FastifyInstance): Promise<v
       connected: Boolean(session),
       login: session?.login,
       expiresAt: session?.expiresAt,
+      authMode: session?.authMode ?? env.GITHUB_AUTH_MODE,
+      workflowDispatchEnabled: env.GITHUB_AUTH_MODE === "github_app" && Boolean(session),
     });
   });
 
