@@ -53,7 +53,22 @@ describe("deriveVerificationState", () => {
     expect(deriveVerificationState([], "success", 1)).toBe("success");
   });
 
-  it("does not claim success when no checks exist yet", () => {
+  it("keeps waiting during the grace period when no checks exist yet", () => {
     expect(deriveVerificationState([], "pending", 0)).toBe("pending");
+  });
+
+  it("reports no checks after the grace period when no check data exists", () => {
+    expect(deriveVerificationState([], "pending", 0, true)).toBe("no_checks");
+  });
+
+  it("keeps waiting for queued checks even after the no-check grace period", () => {
+    expect(
+      deriveVerificationState(
+        [{ status: "queued", conclusion: null }],
+        "pending",
+        0,
+        true,
+      ),
+    ).toBe("pending");
   });
 });
