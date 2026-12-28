@@ -168,6 +168,15 @@ export default function RepositoryWorkspace({
     return () => controller.abort();
   }, [apiBase]);
 
+  function clearPullRequestResult(): void {
+    setApplyError("");
+    setPullRequestUrl("");
+    setPullRequestNumber(null);
+    setVerificationState(null);
+    setVerificationChecks([]);
+    setVerificationError("");
+  }
+
   async function connectRepository(): Promise<void> {
     const normalizedOwner = owner.trim();
     const normalizedRepository = repository.trim();
@@ -182,6 +191,7 @@ export default function RepositoryWorkspace({
     setRepositoryError("");
     setProposalError("");
     setProposal(null);
+    clearPullRequestResult();
     setFiles([]);
     setSelectedPaths([]);
 
@@ -215,6 +225,7 @@ export default function RepositoryWorkspace({
   }
 
   function invalidateRepositorySelection(): void {
+    clearPullRequestResult();
     setFiles([]);
     setSelectedPaths([]);
     setProposal(null);
@@ -223,6 +234,7 @@ export default function RepositoryWorkspace({
   }
 
   function togglePath(path: string): void {
+    clearPullRequestResult();
     setProposal(null);
     setSelectedPaths((current) => {
       if (current.includes(path)) {
@@ -244,6 +256,7 @@ export default function RepositoryWorkspace({
     setIsGenerating(true);
     setProposalError("");
     setProposal(null);
+    clearPullRequestResult();
 
     try {
       const response = await fetch(`${apiBase}/api/agent/propose-changes`, {
@@ -510,6 +523,7 @@ export default function RepositoryWorkspace({
                   onChange={(event) => {
                     setTask(event.target.value);
                     setProposal(null);
+                    clearPullRequestResult();
                   }}
                   placeholder="예: 로그인 요청에서 토큰 만료 처리를 수정하고 오류 응답을 명확하게 만들어 줘."
                   maxLength={4000}
