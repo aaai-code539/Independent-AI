@@ -117,6 +117,14 @@ PR or run repository commands. The workspace automatically polls GitHub check ru
 status while validation is pending, then stops polling when checks pass or fail. This reads existing
 GitHub checks; it does not execute arbitrary commands on the API server. If no check run or commit status appears within five minutes of PR creation, the workspace stops polling and reports that no CI result was found. This is not treated as a successful verification. Repositories without a configured workflow must add and enable their own GitHub Actions workflow; the agent does not inject or execute arbitrary workflow commands. If checks fail, the workspace can ask the model to analyze the available failed-check summaries and propose next actions. The diagnosis is evidence-limited and is not a substitute for reviewing the full workflow logs. From the diagnosis panel, the user can ask the agent to generate a follow-up proposal using the failed-check findings and the currently selected files; that proposal still requires explicit review and approval. Review the PR before merging.
 
+## Code execution and verification
+
+The API server never runs commands from a connected repository. Approved code changes are submitted through a draft pull request, and the target repository's existing GitHub Actions workflows may run from that pull request.
+
+The CI workflow in this repository uses GitHub-hosted runners with a 10-minute job timeout, read-only `contents` permission, no persisted checkout credentials, and dependency installation with lifecycle scripts disabled. The verifier reads GitHub check runs and commit statuses; it does not claim success when no check result exists.
+
+A dedicated on-demand runner for arbitrary repositories is not enabled yet. Triggering a workflow dispatch with a classic OAuth token requires GitHub's broader `repo` scope, so this project does not silently expand the current `public_repo` authorization. A future dedicated GitHub App with narrowly scoped Actions write permission or a separately isolated runner is required before adding on-demand command execution.
+
 ## Planned architecture
 
 - Coding-agent workflow: inspect, plan, edit, test, debug, report
