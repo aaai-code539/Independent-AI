@@ -57,7 +57,7 @@ function summarizeCheckRun(value: unknown): Record<string, unknown> | null {
   return { name, status, conclusion, htmlUrl, detailsUrl };
 }
 
-function deriveState(checkRuns: Array<Record<string, unknown>>, combinedState: string): string {
+function deriveState(checkRuns: Array<Record<string, unknown>>, combinedState: string, statusCount: number): string {
   if (combinedState === "failure" || combinedState === "error") return "failure";
 
   if (checkRuns.some((check) =>
@@ -69,11 +69,19 @@ function deriveState(checkRuns: Array<Record<string, unknown>>, combinedState: s
     return "failure";
   }
 
-  if (combinedState === "pending" || checkRuns.some((check) => check.status !== "completed")) {
-    return "pending";
+  if (checkRuns.some((check) => check.status !== "completed")) return "pending";
+  if (combinedState === "pending" && statusCount > 0) return "pending";
+
+  if (
+    checkRuns.length > 0 &&
+    checkRuns.every((check) =>
+      ["success", "skipped", "neutral"].includes(String(check.conclusion)),
+    )
+  ) {
+    return "success";
   }
 
-  if (checkRuns.length > 0 || combinedState === "success") return "success";
+  if (combinedState === "success") return "success";
   return "pending";
 }
 
@@ -147,7 +155,7 @@ export async function registerGitHubChecksRoutes(app: FastifyInstance): Promise<
       return reply.send({
         pullRequest: number,
         headSha,
-        state: deriveState(checkRuns, combinedState),
+        state: deriveState(checkRuns, combinedState, contexts.length),
         combinedState,
         checkRuns,
         statuses: contexts,
