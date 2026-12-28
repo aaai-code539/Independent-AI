@@ -414,3 +414,83 @@ button, textarea, input { font: inherit; }
   .plus-menu { width: min(340px, calc(100vw - 24px)); bottom: calc(100% + 9px); }
   .disclaimer { font-size: 8px; line-height: 1.45; }
 }
+
+/* Mobile layout refinement — 2026-12-29 */
+@media (max-width: 600px) {
+  .welcome {
+    min-height: clamp(340px, 52dvh, 500px);
+    padding: 24px 0;
+  }
+
+  .welcome-copy {
+    max-width: 300px;
+    margin-bottom: 22px;
+  }
+
+  .suggestions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    width: min(100%, 360px);
+    max-width: 360px;
+    gap: 8px;
+  }
+
+  .suggestions button {
+    min-width: 0;
+    min-height: 42px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 9px 8px;
+    line-height: 1.4;
+    text-align: center;
+    overflow-wrap: anywhere;
+  }
+
+  .conversation {
+    overscroll-behavior-y: contain;
+    scrollbar-width: thin;
+  }
+}
+
+@media (max-width: 600px) and (max-height: 720px) {
+  .welcome {
+    min-height: 300px;
+    padding: 18px 0;
+  }
+
+  .welcome-mark {
+    width: 48px;
+    height: 48px;
+    border-radius: 13px;
+    font-size: 17px;
+  }
+
+  .eyebrow {
+    margin-top: 18px;
+    margin-bottom: 9px;
+  }
+
+  .welcome-copy {
+    margin-top: 9px;
+    margin-bottom: 16px;
+  }
+
+  .composer-wrap {
+    padding-top: 7px;
+  }
+
+  .mode-switch {
+    margin-bottom: 6px;
+  }
+
+  .disclaimer {
+    margin-top: 6px;
+  }
+}
+
+:where(button, a, textarea, input):focus-visible {
+  outline: 2px solid #a3a18a;
+  outline-offset: 3px;
+}
+
