@@ -1,7 +1,14 @@
+import { randomUUID } from "node:crypto";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { env } from "../config/env.js";
 import { requestChatCompletionOnce } from "../models/openai-compatible.js";
+import { getGitHubSessionForRequest } from "./github-oauth-routes.js";
+import {
+  appendAgentHistoryEvent,
+  createAgentHistoryRun,
+  finishAgentHistoryRun,
+} from "./history-store.js";
 import { listRepositoryFiles, readRepositoryFile } from "./github-repository.js";
 
 const planRequestSchema = z.object({
@@ -101,6 +108,53 @@ export async function registerAgentRoutes(app: FastifyInstance): Promise<void> {
       });
     }
 
+    const session = await getGitHubSessionForRequest(request);
+    const historyOwnerId = typeof session?.githubUserId === "number"
+      ? String(session.githubUserId)
+      : null;
+    const historyRunId = historyOwnerId && env.DATABASE_URL ? randomUUID() : null;
+    let historySaved = false;
+
+    if (historyOwnerId && historyRunId) {
+      try {
+        historySaved = await createAgentHistoryRun({
+          id: historyRunId,
+          ownerId: historyOwnerId,
+          task: parsed.data.task,
+          repository: parsed.data.repository
+            ? {
+                owner: parsed.data.repository.owner,
+                repo: parsed.data.repository.repo,
+                ref: parsed.data.repository.ref ?? "HEAD",
+              }
+            : null,
+        });
+      } catch (error) {
+        request.log.warn({ err: error }, "Could not create persistent agent history");
+      }
+    }
+
+    const recordHistoryFailure = async (errorCode: string): Promise<void> => {
+      if (!historySaved || !historyOwnerId || !historyRunId) return;
+
+      try {
+        await finishAgentHistoryRun({
+          ownerId: historyOwnerId,
+          runId: historyRunId,
+          status: "failed",
+          errorCode,
+        });
+        await appendAgentHistoryEvent(
+          historyOwnerId,
+          historyRunId,
+          "run_failed",
+          { errorCode },
+        );
+      } catch (error) {
+        request.log.warn({ err: error, errorCode }, "Could not update failed agent history");
+      }
+    };
+
     let repositoryContext = parsed.data.repositoryContext ?? "";
     const repository = parsed.data.repository;
 
@@ -116,7 +170,21 @@ export async function registerAgentRoutes(app: FastifyInstance): Promise<void> {
           .filter(Boolean)
           .join("\n\n")
           .slice(0, 16000);
+
+        if (historySaved && historyOwnerId && historyRunId) {
+          try {
+            await appendAgentHistoryEvent(
+              historyOwnerId,
+              historyRunId,
+              "repository_inspected",
+              { repository: `${repository.owner}/${repository.repo}`, ref },
+            );
+          } catch (error) {
+            request.log.warn({ err: error }, "Could not record repository inspection event");
+          }
+        }
       } catch (error) {
+        await recordHistoryFailure("AGENT_REPOSITORY_READ_FAILED");
         request.log.warn({ err: error }, "Could not inspect repository for agent plan");
         return reply.code(502).send({
           error: "AGENT_REPOSITORY_READ_FAILED",
@@ -163,6 +231,7 @@ export async function registerAgentRoutes(app: FastifyInstance): Promise<void> {
         controller.signal,
       );
     } catch (error) {
+      await recordHistoryFailure("AGENT_PLANNER_UNAVAILABLE");
       request.log.error({ err: error }, "Agent planner request failed");
       return reply.code(502).send({
         error: "AGENT_PLANNER_UNAVAILABLE",
@@ -171,6 +240,7 @@ export async function registerAgentRoutes(app: FastifyInstance): Promise<void> {
     }
 
     if (!upstream.ok) {
+      await recordHistoryFailure("AGENT_PLANNER_PROVIDER_ERROR");
       request.log.warn({ providerStatus: upstream.status }, "Agent planner provider error");
       return reply.code(502).send({
         error: "AGENT_PLANNER_PROVIDER_ERROR",
@@ -184,6 +254,7 @@ export async function registerAgentRoutes(app: FastifyInstance): Promise<void> {
       const envelope = responseEnvelopeSchema.safeParse(rawBody);
 
       if (!envelope.success) {
+        await recordHistoryFailure("INVALID_MODEL_RESPONSE");
         return reply.code(502).send({
           error: "INVALID_MODEL_RESPONSE",
           message: "The model returned an unexpected response.",
@@ -193,6 +264,7 @@ export async function registerAgentRoutes(app: FastifyInstance): Promise<void> {
       const firstChoice = envelope.data.choices[0];
 
       if (!firstChoice) {
+        await recordHistoryFailure("INVALID_MODEL_RESPONSE");
         return reply.code(502).send({
           error: "INVALID_MODEL_RESPONSE",
           message: "The model returned no plan content.",
@@ -203,11 +275,36 @@ export async function registerAgentRoutes(app: FastifyInstance): Promise<void> {
       const plan = planSchema.safeParse(planValue);
 
       if (!plan.success) {
+        await recordHistoryFailure("INVALID_AGENT_PLAN");
         request.log.warn({ issues: plan.error.issues }, "Agent plan failed validation");
         return reply.code(502).send({
           error: "INVALID_AGENT_PLAN",
           message: "The model returned a plan that did not pass validation.",
         });
+      }
+
+      if (historySaved && historyOwnerId && historyRunId) {
+        try {
+          await finishAgentHistoryRun({
+            ownerId: historyOwnerId,
+            runId: historyRunId,
+            status: "planned",
+            summary: plan.data.summary,
+          });
+          await appendAgentHistoryEvent(
+            historyOwnerId,
+            historyRunId,
+            "plan_created",
+            {
+              summary: plan.data.summary,
+              stepCount: plan.data.steps.length,
+              verificationCount: plan.data.verification.length,
+            },
+          );
+        } catch (error) {
+          request.log.warn({ err: error }, "Could not finalize persistent agent history");
+          historySaved = false;
+        }
       }
 
       return reply.send({
@@ -219,8 +316,13 @@ export async function registerAgentRoutes(app: FastifyInstance): Promise<void> {
               ref: repository.ref ?? "HEAD",
             }
           : null,
+        history: {
+          saved: historySaved,
+          runId: historySaved ? historyRunId : null,
+        },
       });
     } catch (error) {
+      await recordHistoryFailure("INVALID_AGENT_PLAN_JSON");
       request.log.warn({ err: error }, "Could not parse agent plan");
       return reply.code(502).send({
         error: "INVALID_AGENT_PLAN_JSON",
