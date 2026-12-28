@@ -52,6 +52,7 @@ The Vite development server proxies `/api` requests to the API at
 - `GET /api/agent/github/session` — check GitHub connection status
 - `POST /api/agent/github/logout` — clear the current GitHub session
 - `POST /api/agent/apply-changes` — apply an approved proposal to a new branch and open a draft PR
+- `GET /api/agent/github/repository/:owner/:repo/pulls/:number/checks` — inspect CI/check-run status for a pull request
 
 Example request:
 
@@ -111,7 +112,9 @@ is intentionally not requested.
 The apply endpoint requires a connected GitHub session and a same-origin request. It
 checks every original blob SHA to reject stale proposals, preserves regular-file modes,
 creates a unique branch and commit, then opens a draft pull request. It does not merge the
-PR or run repository commands. Review the PR and run the project's checks before merging.
+PR or run repository commands. The workspace can query GitHub check runs and combined commit
+status to show whether repository CI passed, failed, or is still running. This reads existing
+GitHub checks; it does not execute arbitrary commands on the API server. Review the PR before merging.
 
 ## Planned architecture
 
