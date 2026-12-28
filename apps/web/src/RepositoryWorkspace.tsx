@@ -202,6 +202,7 @@ export default function RepositoryWorkspace({
   const [pullRequestNumber, setPullRequestNumber] = useState<number | null>(null);
   const [verificationState, setVerificationState] = useState<"pending" | "success" | "failure" | null>(null);
   const [verificationChecks, setVerificationChecks] = useState<VerificationCheck[]>([]);
+  const [hasLoadedChecks, setHasLoadedChecks] = useState(false);
   const [isLoadingChecks, setIsLoadingChecks] = useState(false);
   const [verificationError, setVerificationError] = useState("");
   const [ciDiagnosis, setCiDiagnosis] = useState<CiDiagnosis | null>(null);
@@ -237,6 +238,30 @@ export default function RepositoryWorkspace({
     return () => controller.abort();
   }, [apiBase]);
 
+  useEffect(() => {
+    if (
+      !pullRequestNumber ||
+      !pullRequestUrl ||
+      verificationState !== "pending" ||
+      isLoadingChecks
+    ) {
+      return;
+    }
+
+    const delayMs = hasLoadedChecks ? 15000 : 1000;
+    const timeoutId = window.setTimeout(() => {
+      void refreshPullRequestChecks();
+    }, delayMs);
+
+    return () => window.clearTimeout(timeoutId);
+  }, [
+    pullRequestNumber,
+    pullRequestUrl,
+    verificationState,
+    isLoadingChecks,
+    hasLoadedChecks,
+  ]);
+
   function clearAgentPlan(): void {
     setAgentPlan(null);
     setPlanningError("");
@@ -248,6 +273,7 @@ export default function RepositoryWorkspace({
     setPullRequestNumber(null);
     setVerificationState(null);
     setVerificationChecks([]);
+    setHasLoadedChecks(false);
     setVerificationError("");
   }
 
@@ -493,6 +519,7 @@ export default function RepositoryWorkspace({
 
       setPullRequestUrl(body.pullRequest.url);
       setPullRequestNumber(body.pullRequest.number);
+      setVerificationState("pending");
     } catch (cause) {
       setApplyError(cause instanceof Error ? cause.message : "GitHub에 변경사항을 적용하지 못했어.");
     } finally {
@@ -538,6 +565,7 @@ export default function RepositoryWorkspace({
 
       setVerificationState(body.state as "pending" | "success" | "failure");
       setVerificationChecks(checks);
+      setHasLoadedChecks(true);
     } catch (cause) {
       setVerificationError(cause instanceof Error ? cause.message : "검증 상태를 불러오지 못했어.");
     } finally {
