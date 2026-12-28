@@ -263,7 +263,7 @@ export async function registerGitHubOAuthRoutes(app: FastifyInstance): Promise<v
       });
     }
 
-    reply.header("set-cookie", `${SESSION_COOKIE}=; ${cookieOptions(0, "/api/agent/github")}`);
+    reply.header("set-cookie", `${SESSION_COOKIE}=; ${cookieOptions(0)}`);
     return reply.send({ connected: false });
   });
 }
