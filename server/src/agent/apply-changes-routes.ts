@@ -170,6 +170,27 @@ export async function registerApplyChangesRoutes(app: FastifyInstance): Promise<
         "sha",
       );
 
+      const baseTreeData = await githubRequest(
+        session.token,
+        apiUrl(input.owner, input.repo, `/git/trees/${encodeURIComponent(baseTreeSha)}?recursive=1`),
+        "GET",
+      );
+      if (!isRecord(baseTreeData) || !Array.isArray(baseTreeData.tree) || baseTreeData.truncated === true) {
+        throw new Error("GitHub did not return a complete base tree.");
+      }
+
+      const treeByPath = new Map<string, { mode: string; type: string }>();
+      for (const entry of baseTreeData.tree) {
+        if (
+          isRecord(entry) &&
+          typeof entry.path === "string" &&
+          typeof entry.mode === "string" &&
+          typeof entry.type === "string"
+        ) {
+          treeByPath.set(entry.path, { mode: entry.mode, type: entry.type });
+        }
+      }
+
       const currentFiles = await Promise.all(
         input.changes.map(async (change) => {
           const encodedPath = change.path.split("/").map(encodeURIComponent).join("/");
@@ -190,7 +211,12 @@ export async function registerApplyChangesRoutes(app: FastifyInstance): Promise<
             throw new Error("Only existing text files can be updated.");
           }
 
-          return change;
+          const treeEntry = treeByPath.get(change.path);
+          if (!treeEntry || treeEntry.type !== "blob" || !["100644", "100755"].includes(treeEntry.mode)) {
+            throw new Error("Only regular repository files can be updated.");
+          }
+
+          return { ...change, mode: treeEntry.mode };
         }),
       );
 
@@ -202,7 +228,7 @@ export async function registerApplyChangesRoutes(app: FastifyInstance): Promise<
           base_tree: baseTreeSha,
           tree: currentFiles.map((change) => ({
             path: change.path,
-            mode: "100644",
+            mode: change.mode,
             type: "blob",
             content: change.content,
           })),
