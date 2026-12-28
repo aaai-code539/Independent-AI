@@ -163,6 +163,14 @@ export default function RepositoryWorkspace({
     }
   }
 
+  function invalidateRepositorySelection(): void {
+    setFiles([]);
+    setSelectedPaths([]);
+    setProposal(null);
+    setRepositoryError("");
+    setProposalError("");
+  }
+
   function togglePath(path: string): void {
     setProposal(null);
     setSelectedPaths((current) => {
@@ -239,7 +247,11 @@ export default function RepositoryWorkspace({
               GitHub 사용자명
               <input
                 value={owner}
-                onChange={(event) => setOwner(event.target.value)}
+                onChange={(event) => {
+                  invalidateRepositorySelection();
+                  setOwner(event.target.value);
+                }}
+                disabled={isLoadingFiles || isGenerating}
                 maxLength={100}
                 autoComplete="off"
                 spellCheck={false}
@@ -249,7 +261,11 @@ export default function RepositoryWorkspace({
               저장소
               <input
                 value={repository}
-                onChange={(event) => setRepository(event.target.value)}
+                onChange={(event) => {
+                  invalidateRepositorySelection();
+                  setRepository(event.target.value);
+                }}
+                disabled={isLoadingFiles || isGenerating}
                 maxLength={100}
                 autoComplete="off"
                 spellCheck={false}
@@ -259,7 +275,11 @@ export default function RepositoryWorkspace({
               브랜치
               <input
                 value={ref}
-                onChange={(event) => setRef(event.target.value)}
+                onChange={(event) => {
+                  invalidateRepositorySelection();
+                  setRef(event.target.value);
+                }}
+                disabled={isLoadingFiles || isGenerating}
                 maxLength={250}
                 autoComplete="off"
                 spellCheck={false}
