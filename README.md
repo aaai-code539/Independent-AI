@@ -48,6 +48,10 @@ The Vite development server proxies `/api` requests to the API at
 - `GET /api/agent/repository/:owner/:repo/file?path=src/index.ts&ref=main` — read one public repository file
 - `POST /api/agent/plan` — create a coding plan; optionally pass a `repository` object with `owner`, `repo`, and `ref` so the planner inspects the repository first
 - `POST /api/agent/propose-changes` — generate a review-only change proposal for 1–5 selected files in a public GitHub repository
+- `GET /api/agent/github/oauth/start` — begin per-user GitHub OAuth
+- `GET /api/agent/github/session` — check GitHub connection status
+- `POST /api/agent/github/logout` — clear the current GitHub session
+- `POST /api/agent/apply-changes` — apply an approved proposal to a new branch and open a draft PR
 
 Example request:
 
@@ -78,9 +82,36 @@ Example planning request:
 The planner reads the file tree and a small set of likely entry files (such as README and
 package manifests). The change-proposal endpoint accepts a task, repository, and 1–5 existing
 file paths, then returns proposed replacement contents alongside the original contents and
-blob SHAs. It enforces per-file and total context limits. This is a preview only: it does not
-write to GitHub, create a branch, or execute commands. Review and approval plus per-user GitHub
-write authorization must be implemented before applying changes.
+blob SHAs. The user can review the proposal and explicitly approve it. With GitHub OAuth
+configured, the apply endpoint rechecks the original blob SHAs, creates a separate branch,
+and opens a draft pull request. It never commits directly to the selected base branch.
+
+
+### GitHub OAuth setup
+
+To enable branch creation and draft pull requests:
+
+1. Create a GitHub OAuth App in GitHub Developer Settings.
+2. Set the callback URL to `https://YOUR_APP_HOST/api/agent/github/oauth/callback`.
+3. Configure these server environment variables:
+   - `GITHUB_OAUTH_CLIENT_ID`
+   - `GITHUB_OAUTH_CLIENT_SECRET`
+   - `GITHUB_SESSION_SECRET` (at least 32 characters of random secret material)
+   - `APP_BASE_URL` (the public HTTPS app origin)
+4. Route `/api` through the same public origin as the web app so the HttpOnly session
+   cookie is sent to the API. The OAuth app requests only the `public_repo` scope.
+5. Redeploy the server and web app.
+
+The OAuth access token is stored in an encrypted, HttpOnly, Secure, SameSite=Lax cookie
+with an eight-hour application session. It is not written to the database or logged.
+The session encryption key must remain private and stable across server restarts.
+This initial implementation supports public repositories only; private repository access
+is intentionally not requested.
+
+The apply endpoint requires a connected GitHub session and a same-origin request. It
+checks every original blob SHA to reject stale proposals, preserves regular-file modes,
+creates a unique branch and commit, then opens a draft pull request. It does not merge the
+PR or run repository commands. Review the PR and run the project's checks before merging.
 
 ## Planned architecture
 
@@ -91,6 +122,8 @@ write authorization must be implemented before applying changes.
 
 ## Security
 
-Treat repositories and uploaded files as untrusted input. Keep provider keys on
-the server. Apply narrow tool permissions and isolate code execution from the API
-process before enabling autonomous repository changes.
+Treat repositories and uploaded files as untrusted input. Keep provider keys and OAuth
+client secrets on the server. Keep the session encryption key private. Repository writes
+are limited to explicitly approved proposals on a new branch; do not execute untrusted
+repository commands in the API process. Sandboxed command execution is still required
+before enabling autonomous test and debug loops.
