@@ -119,7 +119,16 @@ export async function registerAgentRoutes(app: FastifyInstance): Promise<void> {
         });
       }
 
-      const planValue = parsePlanContent(envelope.data.choices[0].message.content);
+      const firstChoice = envelope.data.choices[0];
+
+      if (!firstChoice) {
+        return reply.code(502).send({
+          error: "INVALID_MODEL_RESPONSE",
+          message: "The model returned no plan content.",
+        });
+      }
+
+      const planValue = parsePlanContent(firstChoice.message.content);
       const plan = planSchema.safeParse(planValue);
 
       if (!plan.success) {
