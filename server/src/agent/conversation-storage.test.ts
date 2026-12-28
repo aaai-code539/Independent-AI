@@ -28,7 +28,7 @@ describe("parseConversation", () => {
   it("keeps only the newest one hundred messages", () => {
     const input: ConversationMessage[] = Array.from({ length: 105 }, (_, index) => ({
       id: String(index),
-      role: index % 2 === 0 ? "user" : "assistant",
+      role: index % 2 === 0 ? "user" as const : "assistant" as const,
       content: String(index),
     }));
 
