@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
+import RepositoryWorkspace from "./RepositoryWorkspace.js";
 
 type Message = {
   id: string;
@@ -170,6 +171,7 @@ export default function App() {
       </header>
 
       <section className="conversation" aria-live="polite">
+        <RepositoryWorkspace apiBase={API_BASE} />
         {messages.length === 0 ? (
           <div className="welcome">
             <div className="welcome-mark">I</div>
