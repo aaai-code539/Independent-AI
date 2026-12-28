@@ -1,0 +1,230 @@
+import { useEffect, useRef, useState, type FormEvent } from "react";
+
+type Message = {
+  id: string;
+  role: "user" | "assistant";
+  content: string;
+};
+
+type ProviderChunk = {
+  choices?: Array<{
+    delta?: { content?: string };
+  }>;
+};
+
+const API_BASE = import.meta.env.VITE_API_BASE_URL ?? "";
+
+function createId(): string {
+  return `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+}
+
+export default function App() {
+  const [messages, setMessages] = useState<Message[]>([]);
+  const [input, setInput] = useState("");
+  const [isSending, setIsSending] = useState(false);
+  const [error, setError] = useState("");
+  const abortRef = useRef<AbortController | null>(null);
+  const bottomRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    bottomRef.current?.scrollIntoView({ behavior: "smooth" });
+  }, [messages]);
+
+  useEffect(() => () => abortRef.current?.abort(), []);
+
+  async function sendMessage(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const content = input.trim();
+    if (!content || isSending) return;
+
+    const userMessage: Message = { id: createId(), role: "user", content };
+    const assistantMessage: Message = {
+      id: createId(),
+      role: "assistant",
+      content: "",
+    };
+    const nextMessages = [...messages, userMessage];
+
+    setMessages([...nextMessages, assistantMessage]);
+    setInput("");
+    setError("");
+    setIsSending(true);
+
+    const controller = new AbortController();
+    abortRef.current = controller;
+
+    try {
+      const response = await fetch(`${API_BASE}/api/chat`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          messages: nextMessages.map(({ role, content: text }) => ({
+            role,
+            content: text,
+          })),
+        }),
+        signal: controller.signal,
+      });
+
+      if (!response.ok) {
+        let message = `요청 실패 (${response.status})`;
+        try {
+          const body = (await response.json()) as { message?: string };
+          if (body.message) message = body.message;
+        } catch {
+          // Keep the HTTP status message when the response is not JSON.
+        }
+        throw new Error(message);
+      }
+
+      if (!response.body) throw new Error("스트리밍 응답을 읽을 수 없어.");
+
+      const reader = response.body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = "";
+      let answer = "";
+
+      while (true) {
+        const { value, done } = await reader.read();
+        buffer += decoder.decode(value, { stream: !done });
+
+        const lines = buffer.split("\n");
+        buffer = lines.pop() ?? "";
+
+        for (const line of lines) {
+          if (!line.startsWith("data:")) continue;
+          const data = line.slice(5).trim();
+          if (!data || data === "[DONE]") continue;
+
+          let chunk: ProviderChunk;
+          try {
+            chunk = JSON.parse(data) as ProviderChunk;
+          } catch (cause) {
+            throw new Error("모델 응답 형식이 올바르지 않아.", { cause });
+          }
+
+          const delta = chunk.choices?.[0]?.delta?.content;
+          if (typeof delta === "string" && delta.length > 0) {
+            answer += delta;
+            setMessages((current) =>
+              current.map((item) =>
+                item.id === assistantMessage.id
+                  ? { ...item, content: answer }
+                  : item,
+              ),
+            );
+          }
+        }
+
+        if (done) break;
+      }
+
+      if (!answer) {
+        setMessages((current) =>
+          current.map((item) =>
+            item.id === assistantMessage.id
+              ? { ...item, content: "응답이 비어 있어. 모델 설정을 확인해 줘." }
+              : item,
+          ),
+        );
+      }
+    } catch (cause) {
+      if (cause instanceof Error && cause.name === "AbortError") return;
+      const message =
+        cause instanceof Error ? cause.message : "알 수 없는 오류가 발생했어.";
+      setError(message);
+      setMessages((current) =>
+        current.filter((item) => item.id !== assistantMessage.id),
+      );
+    } finally {
+      abortRef.current = null;
+      setIsSending(false);
+    }
+  }
+
+  function stopGeneration() {
+    abortRef.current?.abort();
+    setIsSending(false);
+  }
+
+  return (
+    <main className="app-shell">
+      <header className="topbar">
+        <a className="brand" href="/" aria-label="Independent AI 홈">
+          <span className="brand-mark">I</span>
+          <span>Independent AI</span>
+        </a>
+        <span className="status"><i /> AI WORKSPACE</span>
+      </header>
+
+      <section className="conversation" aria-live="polite">
+        {messages.length === 0 ? (
+          <div className="welcome">
+            <div className="welcome-mark">I</div>
+            <p className="eyebrow">INDEPENDENT INTELLIGENCE</p>
+            <h1>무엇을 함께 만들어 볼까?</h1>
+            <p className="welcome-copy">
+              질문하고, 코드를 분석하고, 복잡한 작업을 단계별로 진행해 봐.
+            </p>
+            <div className="suggestions">
+              <button type="button" onClick={() => setInput("새 프로젝트의 아키텍처를 설계해 줘.")}>
+                <span>⌘</span> 프로젝트 설계
+              </button>
+              <button type="button" onClick={() => setInput("이 코드의 버그를 찾아서 원인과 수정안을 설명해 줘.")}>
+                <span>⌕</span> 코드 디버깅
+              </button>
+              <button type="button" onClick={() => setInput("복잡한 작업을 실행 가능한 단계로 나눠 줘.")}>
+                <span>◇</span> 작업 계획
+              </button>
+            </div>
+          </div>
+        ) : (
+          <div className="message-list">
+            {messages.map((message) => (
+              <article className={`message ${message.role}`} key={message.id}>
+                <div className="message-avatar">
+                  {message.role === "user" ? "YOU" : "I"}
+                </div>
+                <div className="message-body">
+                  <div className="message-role">
+                    {message.role === "user" ? "나" : "Independent AI"}
+                  </div>
+                  <div className="message-content">
+                    {message.content || (isSending ? <span className="typing">생각하는 중<span>.</span><span>.</span><span>.</span></span> : "")}
+                  </div>
+                </div>
+              </article>
+            ))}
+            <div ref={bottomRef} />
+          </div>
+        )}
+      </section>
+
+      <footer className="composer-wrap">
+        {error && <p className="error-message">{error}</p>}
+        <form className="composer" onSubmit={sendMessage}>
+          <textarea
+            value={input}
+            onChange={(event) => setInput(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === "Enter" && !event.shiftKey) {
+                event.preventDefault();
+                event.currentTarget.form?.requestSubmit();
+              }
+            }}
+            placeholder="Independent AI에게 메시지 보내기"
+            rows={1}
+            maxLength={12000}
+            aria-label="메시지 입력"
+          />
+          {isSending ? (
+            <button className="send-button stop-button" type="button" onClick={stopGeneration} aria-label="응답 중지">■</button>
+          ) : (
+            <button className="send-button" type="submit" disabled={!input.trim()} aria-label="메시지 전송">↑</button>
+          )}
+        </form>
+        <p className="disclaimer">Independent AI는 실수를 할 수 있어. 중요한 결과는 검증해 줘.</p>
+      </footer>
+    </main>
+  );
+}
