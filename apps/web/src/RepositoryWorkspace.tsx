@@ -262,6 +262,7 @@ export default function RepositoryWorkspace({
     setPlanningError("");
     setAgentPlan(null);
     setProposal(null);
+    setProposalError("");
     clearPullRequestResult();
 
     try {
@@ -429,7 +430,7 @@ export default function RepositoryWorkspace({
       "권장 조치:",
       ...ciDiagnosis.nextActions.map((item) => `- ${item}`),
       "추측을 사실로 취급하지 말고, 선택한 파일 안에서 확인 가능한 문제만 수정해 줘.",
-    ].filter(Boolean).join("\n\n");
+    ].filter(Boolean).join("\n\n").slice(0, 4000);
 
     setTask(repairTask);
     setProposalError("");
