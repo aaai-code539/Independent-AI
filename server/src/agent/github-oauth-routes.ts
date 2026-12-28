@@ -112,7 +112,7 @@ function hasTrustedOrigin(request: FastifyRequest): boolean {
   return typeof origin === "string" && origin === appOrigin();
 }
 
-async function getGitHubSession(request: FastifyRequest): Promise<GitHubSession | null> {
+export async function getGitHubSessionForRequest(request: FastifyRequest): Promise<GitHubSession | null> {
   const value = cookieValue(request, SESSION_COOKIE);
   return value ? decryptSession(value) : null;
 }
