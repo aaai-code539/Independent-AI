@@ -1,7 +1,10 @@
 import Fastify from "fastify";
+import { env } from "./config/env.js";
+import { registerChatRoutes } from "./chat/routes.js";
 
 const app = Fastify({
   logger: true,
+  bodyLimit: 512 * 1024,
 });
 
 app.get("/health", async () => ({
@@ -9,11 +12,10 @@ app.get("/health", async () => ({
   service: "independent-ai-api",
 }));
 
-const port = Number(process.env.PORT ?? 3001);
-const host = process.env.HOST ?? "0.0.0.0";
+await registerChatRoutes(app);
 
 try {
-  await app.listen({ port, host });
+  await app.listen({ port: env.PORT, host: env.HOST });
 } catch (error) {
   app.log.error(error);
   process.exitCode = 1;
