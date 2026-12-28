@@ -1,5 +1,22 @@
 import { describe, expect, it } from "vitest";
-import { deriveVerificationState } from "./github-checks-routes.js";
+import { deriveVerificationState, isNoChecksGracePeriodElapsed } from "./github-checks-routes.js";
+
+describe("isNoChecksGracePeriodElapsed", () => {
+  const nowMs = Date.parse("2026-12-28T12:00:00.000Z");
+
+  it("expires after five minutes from the latest pull request update", () => {
+    expect(isNoChecksGracePeriodElapsed("2026-12-28T11:54:59.000Z", nowMs)).toBe(true);
+  });
+
+  it("does not expire inside the five-minute window", () => {
+    expect(isNoChecksGracePeriodElapsed("2026-12-28T11:55:01.000Z", nowMs)).toBe(false);
+  });
+
+  it("does not expire when the timestamp is invalid or in the future", () => {
+    expect(isNoChecksGracePeriodElapsed("not-a-date", nowMs)).toBe(false);
+    expect(isNoChecksGracePeriodElapsed("2026-12-28T12:01:00.000Z", nowMs)).toBe(false);
+  });
+});
 
 describe("deriveVerificationState", () => {
   it("reports failure when the combined commit status fails", () => {

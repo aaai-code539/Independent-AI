@@ -58,6 +58,11 @@ function summarizeCheckRun(value: unknown): Record<string, unknown> | null {
   return { name, status, conclusion, htmlUrl, detailsUrl };
 }
 
+export function isNoChecksGracePeriodElapsed(updatedAt: string, nowMs = Date.now()): boolean {
+  const updatedAtMs = Date.parse(updatedAt);
+  return Number.isFinite(updatedAtMs) && nowMs - updatedAtMs >= NO_CHECKS_GRACE_PERIOD_MS;
+}
+
 export function deriveVerificationState(
   checkRuns: Array<Record<string, unknown>>,
   combinedState: string,
@@ -126,9 +131,9 @@ export async function registerGitHubChecksRoutes(app: FastifyInstance): Promise<
       );
       const head = isRecord(pullRequest) ? pullRequest.head : undefined;
       const headSha = readString(head, "sha");
-      const createdAtMs = Date.parse(readString(pullRequest, "created_at"));
-      const noChecksGracePeriodElapsed = Number.isFinite(createdAtMs) &&
-        Date.now() - createdAtMs >= NO_CHECKS_GRACE_PERIOD_MS;
+      const noChecksGracePeriodElapsed = isNoChecksGracePeriodElapsed(
+        readString(pullRequest, "updated_at"),
+      );
 
       const [checksBody, statusBody] = await Promise.all([
         githubGet(
