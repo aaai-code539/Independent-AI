@@ -32,6 +32,12 @@ type VerificationCheck = {
   htmlUrl: string | null;
 };
 
+type VerificationStatus = {
+  context: string;
+  state: string;
+  targetUrl: string | null;
+};
+
 type CiDiagnosis = {
   summary: string;
   likelyCauses: string[];
@@ -202,6 +208,7 @@ export default function RepositoryWorkspace({
   const [pullRequestNumber, setPullRequestNumber] = useState<number | null>(null);
   const [verificationState, setVerificationState] = useState<"pending" | "success" | "failure" | null>(null);
   const [verificationChecks, setVerificationChecks] = useState<VerificationCheck[]>([]);
+  const [verificationStatuses, setVerificationStatuses] = useState<VerificationStatus[]>([]);
   const [hasLoadedChecks, setHasLoadedChecks] = useState(false);
   const [isLoadingChecks, setIsLoadingChecks] = useState(false);
   const [verificationError, setVerificationError] = useState("");
@@ -273,6 +280,7 @@ export default function RepositoryWorkspace({
     setPullRequestNumber(null);
     setVerificationState(null);
     setVerificationChecks([]);
+    setVerificationStatuses([]);
     setHasLoadedChecks(false);
     setVerificationError("");
   }
@@ -563,8 +571,22 @@ export default function RepositoryWorkspace({
         }];
       });
 
+      const statuses = Array.isArray(body.statuses)
+        ? body.statuses.flatMap((item): VerificationStatus[] => {
+            if (!isRecord(item) || typeof item.context !== "string" || typeof item.state !== "string") return [];
+            return [{
+              context: item.context,
+              state: item.state,
+              targetUrl: typeof item.targetUrl === "string" && item.targetUrl.startsWith("https://")
+                ? item.targetUrl
+                : null,
+            }];
+          })
+        : [];
+
       setVerificationState(body.state as "pending" | "success" | "failure");
       setVerificationChecks(checks);
+      setVerificationStatuses(statuses);
       setHasLoadedChecks(true);
     } catch (cause) {
       setVerificationError(cause instanceof Error ? cause.message : "검증 상태를 불러오지 못했어.");
@@ -862,7 +884,7 @@ export default function RepositoryWorkspace({
                       <strong>
                         {verificationState === "success" ? "검증 통과" : verificationState === "failure" ? "검증 실패" : "검증 진행 중"}
                       </strong>
-                      {verificationChecks.length > 0 ? (
+                      {verificationChecks.length > 0 && (
                         <ul>
                           {verificationChecks.map((check, index) => (
                             <li key={`${check.name}-${index}`}>
@@ -871,8 +893,19 @@ export default function RepositoryWorkspace({
                             </li>
                           ))}
                         </ul>
-                      ) : (
-                        <p>아직 GitHub Actions 검사 결과가 없어. 잠시 후 다시 확인해 줘.</p>
+                      )}
+                      {verificationStatuses.length > 0 && (
+                        <ul>
+                          {verificationStatuses.map((status, index) => (
+                            <li key={`${status.context}-${index}`}>
+                              <span>{status.context}: {status.state}</span>
+                              {status.targetUrl && <a href={status.targetUrl} target="_blank" rel="noreferrer">세부 정보</a>}
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                      {verificationChecks.length === 0 && verificationStatuses.length === 0 && (
+                        <p>아직 GitHub 검사 결과가 없어. 잠시 후 다시 확인해 줘.</p>
                       )}
                     </div>
                   )}
