@@ -124,13 +124,16 @@ export async function registerApplyChangesRoutes(app: FastifyInstance): Promise<
 
     const input = parsed.data;
     let baseRef: string;
-    let paths: string[];
+    let normalizedChanges: typeof input.changes;
 
     try {
       baseRef = validateBaseRef(input.baseRef);
-      paths = input.changes.map((change) => validateRepositoryPath(change.path));
+      normalizedChanges = input.changes.map((change) => ({
+        ...change,
+        path: validateRepositoryPath(change.path),
+      }));
 
-      if (new Set(paths).size !== paths.length) {
+      if (new Set(normalizedChanges.map((change) => change.path)).size !== normalizedChanges.length) {
         return reply.code(400).send({
           error: "DUPLICATE_CHANGE_PATH",
           message: "Each file may appear only once in a change request.",
@@ -143,7 +146,7 @@ export async function registerApplyChangesRoutes(app: FastifyInstance): Promise<
       });
     }
 
-    const totalSize = input.changes.reduce(
+    const totalSize = normalizedChanges.reduce(
       (total, change) => total + change.content.length,
       0,
     );
@@ -154,6 +157,7 @@ export async function registerApplyChangesRoutes(app: FastifyInstance): Promise<
       });
     }
 
+    const taskTitle = input.task.replace(/\s+/g, " ").trim().slice(0, 70);
     let createdBranchName: string | undefined;
 
     try {
@@ -200,7 +204,7 @@ export async function registerApplyChangesRoutes(app: FastifyInstance): Promise<
       }
 
       const currentFiles = await Promise.all(
-        input.changes.map(async (change) => {
+        normalizedChanges.map(async (change) => {
           const encodedPath = change.path.split("/").map(encodeURIComponent).join("/");
           const fileData = await githubRequest(
             session.token,
@@ -250,7 +254,7 @@ export async function registerApplyChangesRoutes(app: FastifyInstance): Promise<
         apiUrl(input.owner, input.repo, "/git/commits"),
         "POST",
         {
-          message: `AI: ${input.task.slice(0, 60)}`,
+          message: `AI: ${taskTitle.slice(0, 60)}`,
           tree: treeSha,
           parents: [baseCommitSha],
         },
@@ -273,7 +277,7 @@ export async function registerApplyChangesRoutes(app: FastifyInstance): Promise<
         apiUrl(input.owner, input.repo, "/pulls"),
         "POST",
         {
-          title: `AI: ${input.task.slice(0, 70)}`,
+          title: `AI: ${taskTitle}`,
           body: [
             input.summary,
             "",
