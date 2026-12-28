@@ -26,6 +26,7 @@ type GitHubSessionStatus = {
   login?: string;
   authMode?: "oauth_app" | "github_app";
   workflowDispatchEnabled?: boolean;
+  historyIdentityReady?: boolean;
 };
 
 type GitHubWorkflow = {
@@ -52,6 +53,15 @@ type CiDiagnosis = {
   likelyCauses: string[];
   nextActions: string[];
   confidence: "low" | "medium" | "high";
+};
+
+type ServerAgentRun = {
+  id: string;
+  task: string;
+  repository: { owner: string; repo: string; ref: string } | null;
+  status: "planning" | "planned" | "failed";
+  summary: string | null;
+  errorCode: string | null;
 };
 
 type AgentPlan = {
@@ -96,6 +106,47 @@ function parseRepositoryFiles(value: unknown): RepositoryFile[] {
   });
 }
 
+
+function parseServerAgentRuns(value: unknown): ServerAgentRun[] {
+  if (!isRecord(value) || !Array.isArray(value.runs)) {
+    throw new Error("서버 작업 이력 응답 형식이 올바르지 않아.");
+  }
+
+  return value.runs.flatMap((item): ServerAgentRun[] => {
+    if (
+      !isRecord(item) ||
+      typeof item.id !== "string" ||
+      typeof item.task !== "string" ||
+      !["planning", "planned", "failed"].includes(String(item.status))
+    ) {
+      return [];
+    }
+
+    let repository: ServerAgentRun["repository"] = null;
+    if (isRecord(item.repository)) {
+      if (
+        typeof item.repository.owner === "string" &&
+        typeof item.repository.repo === "string" &&
+        typeof item.repository.ref === "string"
+      ) {
+        repository = {
+          owner: item.repository.owner,
+          repo: item.repository.repo,
+          ref: item.repository.ref,
+        };
+      }
+    }
+
+    return [{
+      id: item.id,
+      task: item.task,
+      repository,
+      status: item.status as ServerAgentRun["status"],
+      summary: typeof item.summary === "string" ? item.summary : null,
+      errorCode: typeof item.errorCode === "string" ? item.errorCode : null,
+    }];
+  });
+}
 
 function parseAgentPlan(value: unknown): AgentPlan {
   if (!isRecord(value) || !isRecord(value.plan)) {
@@ -204,6 +255,10 @@ export default function RepositoryWorkspace({
   const [task, setTask] = useState("");
   const [agentRuns, setAgentRuns] = useState<AgentRunRecord[]>(loadAgentRuns);
   const [agentHistoryWarning, setAgentHistoryWarning] = useState(false);
+  const [serverAgentRuns, setServerAgentRuns] = useState<ServerAgentRun[]>([]);
+  const [serverHistoryError, setServerHistoryError] = useState("");
+  const [isLoadingServerHistory, setIsLoadingServerHistory] = useState(false);
+  const [serverHistoryRefreshKey, setServerHistoryRefreshKey] = useState(0);
   const [agentPlan, setAgentPlan] = useState<AgentPlan | null>(null);
   const [isPlanning, setIsPlanning] = useState(false);
   const [planningError, setPlanningError] = useState("");
@@ -262,6 +317,7 @@ export default function RepositoryWorkspace({
             login: typeof body.login === "string" ? body.login : undefined,
             authMode: body.authMode === "github_app" ? "github_app" : "oauth_app",
             workflowDispatchEnabled: body.workflowDispatchEnabled === true,
+            historyIdentityReady: body.historyIdentityReady === true,
           });
         }
       } catch (cause) {
@@ -272,6 +328,50 @@ export default function RepositoryWorkspace({
     void loadGitHubSession();
     return () => controller.abort();
   }, [apiBase]);
+
+  useEffect(() => {
+    if (!githubSession.connected || !githubSession.historyIdentityReady) {
+      setServerAgentRuns([]);
+      setServerHistoryError("");
+      setIsLoadingServerHistory(false);
+      return;
+    }
+
+    const controller = new AbortController();
+
+    async function loadServerAgentHistory(): Promise<void> {
+      setIsLoadingServerHistory(true);
+      setServerHistoryError("");
+
+      try {
+        const response = await fetch(`${apiBase}/api/agent/runs?limit=30`, {
+          credentials: "include",
+          signal: controller.signal,
+        });
+        if (!response.ok) {
+          throw new Error(await getApiError(response, `서버 작업 이력 조회 실패 (${response.status})`));
+        }
+
+        const body: unknown = await response.json();
+        setServerAgentRuns(parseServerAgentRuns(body));
+      } catch (cause) {
+        if (cause instanceof Error && cause.name === "AbortError") return;
+        setServerHistoryError(
+          cause instanceof Error ? cause.message : "서버 작업 이력을 불러오지 못했어.",
+        );
+      } finally {
+        if (!controller.signal.aborted) setIsLoadingServerHistory(false);
+      }
+    }
+
+    void loadServerAgentHistory();
+    return () => controller.abort();
+  }, [
+    apiBase,
+    githubSession.connected,
+    githubSession.historyIdentityReady,
+    serverHistoryRefreshKey,
+  ]);
 
   useEffect(() => {
     if (
@@ -365,6 +465,7 @@ export default function RepositoryWorkspace({
 
       const body: unknown = await response.json();
       const plan = parseAgentPlan(body);
+      setServerHistoryRefreshKey((current) => current + 1);
       const availablePaths = new Set(files.map((file) => file.path));
       const recommendedPaths = [...new Set(plan.steps.flatMap((step) => step.files))]
         .filter((path) => availablePaths.has(path))
@@ -966,6 +1067,65 @@ export default function RepositoryWorkspace({
               {planningError && <p className="repo-error">{planningError}</p>}
               {agentHistoryWarning && (
                 <p className="repo-error">작업 이력을 이 기기에 저장하지 못했어. 브라우저 저장 공간을 확인해 줘.</p>
+              )}
+              {githubSession.connected && githubSession.historyIdentityReady && (
+                <div className="agent-history">
+                  <div className="agent-history-heading">
+                    <strong>계정에 저장된 작업</strong>
+                    <button
+                      type="button"
+                      onClick={() => setServerHistoryRefreshKey((current) => current + 1)}
+                      disabled={isLoadingServerHistory}
+                    >
+                      {isLoadingServerHistory ? "불러오는 중…" : "새로고침"}
+                    </button>
+                  </div>
+                  {serverHistoryError && <p className="repo-error">{serverHistoryError}</p>}
+                  {!serverHistoryError && serverAgentRuns.length === 0 && !isLoadingServerHistory && (
+                    <p className="agent-history-empty">아직 서버에 저장된 작업이 없어.</p>
+                  )}
+                  <ul>
+                    {serverAgentRuns.map((run) => (
+                      <li key={run.id}>
+                        <button
+                          type="button"
+                          className="agent-history-item"
+                          onClick={() => {
+                            if (run.repository) {
+                              setOwner(run.repository.owner);
+                              setRepository(run.repository.repo);
+                              setRef(run.repository.ref);
+                              setFiles([]);
+                              setSelectedPaths([]);
+                            }
+                            setTask(run.task);
+                            clearAgentPlan();
+                            setProposal(null);
+                            setPlanningError("");
+                            clearPullRequestResult();
+                          }}
+                        >
+                          <span className={`agent-history-status ${run.status}`}>
+                            {run.status === "planning" ? "분석 중" : run.status === "planned" ? "계획 완료" : "실패"}
+                          </span>
+                          <span className="agent-history-task">{run.task}</span>
+                          {run.repository && (
+                            <span className="agent-history-repository">
+                              {run.repository.owner}/{run.repository.repo} · {run.repository.ref}
+                            </span>
+                          )}
+                          {run.summary && <span className="agent-history-summary">{run.summary}</span>}
+                          {run.errorCode && <span className="agent-history-error">{run.errorCode}</span>}
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+              {githubSession.connected && !githubSession.historyIdentityReady && (
+                <p className="agent-history-empty">
+                  계정별 서버 기록을 사용하려면 GitHub 연결을 한 번 해제한 뒤 다시 연결해 줘.
+                </p>
               )}
               {agentRuns.length > 0 && (
                 <div className="agent-history">
