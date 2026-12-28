@@ -277,6 +277,21 @@
 .ci-diagnosis ul, .ci-diagnosis ol { margin: 4px 0 0; padding-left: 18px; }
 .ci-diagnosis li { padding: 2px 0; }
 
+
+.repo-repair-button {
+  width: 100%;
+  min-height: 38px;
+  margin-top: 12px;
+  border: 1px solid #ffffff24;
+  border-radius: 8px;
+  background: #34303b;
+  color: #e7e0ed;
+  font-size: 10px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.repo-repair-button:disabled { opacity: .45; cursor: default; }
+
 @media (max-width: 600px) {
   .repo-fields { grid-template-columns: 1fr 1fr; }
   .repo-fields label:nth-child(3) { grid-column: 1 / 2; }
