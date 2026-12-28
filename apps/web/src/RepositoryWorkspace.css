@@ -209,6 +209,44 @@
 .verification-result li a { color: #c5c8db; text-decoration: underline; white-space: nowrap; }
 .verification-result p { margin: 7px 0 0; color: #999ba6; }
 
+
+.repo-plan-button {
+  width: 100%;
+  min-height: 40px;
+  margin-top: 12px;
+  border: 1px solid #ffffff24;
+  border-radius: 9px;
+  background: #292b36;
+  color: #e2e3e9;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.repo-plan-button:disabled { opacity: .45; cursor: default; }
+.agent-plan {
+  margin-top: 12px;
+  padding: 12px;
+  border: 1px solid #ffffff18;
+  border-radius: 10px;
+  background: #101116aa;
+  color: #c8c9d1;
+  font-size: 10px;
+  line-height: 1.65;
+}
+.agent-plan > strong { color: #e5e5eb; font-size: 11px; }
+.agent-plan > p { margin: 7px 0; white-space: pre-wrap; }
+.agent-plan ol { margin: 8px 0 0; padding-left: 18px; }
+.agent-plan li { padding: 4px 0; }
+.agent-plan li b, .agent-plan li span { display: block; }
+.agent-plan li b { color: #d7d8df; }
+.agent-plan li span { color: #a7a9b4; }
+.agent-plan-verification {
+  margin-top: 9px;
+  padding-top: 8px;
+  border-top: 1px solid #ffffff12;
+  color: #b6b8c3;
+}
+
 @media (max-width: 600px) {
   .repo-fields { grid-template-columns: 1fr 1fr; }
   .repo-fields label:nth-child(3) { grid-column: 1 / 2; }
