@@ -47,6 +47,7 @@ The Vite development server proxies `/api` requests to the API at
 - `GET /api/agent/repository/:owner/:repo/tree?ref=main` — list files in a public GitHub repository
 - `GET /api/agent/repository/:owner/:repo/file?path=src/index.ts&ref=main` — read one public repository file
 - `POST /api/agent/plan` — create a coding plan; optionally pass a `repository` object with `owner`, `repo`, and `ref` so the planner inspects the repository first
+- `POST /api/agent/propose-changes` — generate a review-only change proposal for 1–5 selected files in a public GitHub repository
 
 Example request:
 
@@ -75,7 +76,11 @@ Example planning request:
 ```
 
 The planner reads the file tree and a small set of likely entry files (such as README and
-package manifests). It does not edit files or execute commands yet.
+package manifests). The change-proposal endpoint accepts a task, repository, and 1–5 existing
+file paths, then returns proposed replacement contents alongside the original contents and
+blob SHAs. It enforces per-file and total context limits. This is a preview only: it does not
+write to GitHub, create a branch, or execute commands. Review and approval plus per-user GitHub
+write authorization must be implemented before applying changes.
 
 ## Planned architecture
 
