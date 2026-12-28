@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { loadAgentRuns, saveAgentRuns, type AgentRunRecord } from "./conversation-storage.js";
 import "./RepositoryWorkspace.css";
 
 type RepositoryFile = {
@@ -201,6 +202,8 @@ export default function RepositoryWorkspace({
   const [files, setFiles] = useState<RepositoryFile[]>([]);
   const [selectedPaths, setSelectedPaths] = useState<string[]>([]);
   const [task, setTask] = useState("");
+  const [agentRuns, setAgentRuns] = useState<AgentRunRecord[]>(loadAgentRuns);
+  const [agentHistoryWarning, setAgentHistoryWarning] = useState(false);
   const [agentPlan, setAgentPlan] = useState<AgentPlan | null>(null);
   const [isPlanning, setIsPlanning] = useState(false);
   const [planningError, setPlanningError] = useState("");
@@ -231,6 +234,14 @@ export default function RepositoryWorkspace({
   const [workflowDispatchError, setWorkflowDispatchError] = useState("");
   const [workflowDispatchMessage, setWorkflowDispatchMessage] = useState("");
 
+
+  useEffect(() => {
+    const timeoutId = window.setTimeout(() => {
+      setAgentHistoryWarning(!saveAgentRuns(agentRuns));
+    }, 250);
+
+    return () => window.clearTimeout(timeoutId);
+  }, [agentRuns]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -313,6 +324,20 @@ export default function RepositoryWorkspace({
       return;
     }
 
+    const now = new Date().toISOString();
+    const runId = crypto.randomUUID();
+    const run: AgentRunRecord = {
+      id: runId,
+      task: task.trim(),
+      owner: owner.trim(),
+      repository: repository.trim(),
+      ref: ref.trim(),
+      status: "planning",
+      createdAt: now,
+      updatedAt: now,
+    };
+
+    setAgentRuns((current) => [...current, run].slice(-30));
     setIsPlanning(true);
     setPlanningError("");
     setAgentPlan(null);
@@ -347,16 +372,26 @@ export default function RepositoryWorkspace({
 
       setAgentPlan(plan);
       setSelectedPaths(recommendedPaths);
+      setAgentRuns((current) => current.map((item) =>
+        item.id === runId
+          ? { ...item, status: "planned", summary: plan.summary, updatedAt: new Date().toISOString() }
+          : item
+      ));
       if (recommendedPaths.length === 0) {
         setPlanningError("계획은 만들었지만 파일 목록과 일치하는 경로를 찾지 못했어. 아래 목록에서 파일을 직접 선택해 줘.");
       }
     } catch (cause) {
-      setPlanningError(cause instanceof Error ? cause.message : "작업 계획을 만들지 못했어.");
+      const message = cause instanceof Error ? cause.message : "작업 계획을 만들지 못했어.";
+      setPlanningError(message);
+      setAgentRuns((current) => current.map((item) =>
+        item.id === runId
+          ? { ...item, status: "failed", error: message.slice(0, 500), updatedAt: new Date().toISOString() }
+          : item
+      ));
     } finally {
       setIsPlanning(false);
     }
   }
-
   async function connectRepository(): Promise<void> {
     const normalizedOwner = owner.trim();
     const normalizedRepository = repository.trim();
@@ -929,6 +964,48 @@ export default function RepositoryWorkspace({
               </label>
 
               {planningError && <p className="repo-error">{planningError}</p>}
+              {agentHistoryWarning && (
+                <p className="repo-error">작업 이력을 이 기기에 저장하지 못했어. 브라우저 저장 공간을 확인해 줘.</p>
+              )}
+              {agentRuns.length > 0 && (
+                <div className="agent-history">
+                  <div className="agent-history-heading">
+                    <strong>최근 AI 작업</strong>
+                    <button type="button" onClick={() => {
+                      if (!window.confirm("이 기기에 저장된 AI 작업 이력을 모두 삭제할까?")) return;
+                      setAgentRuns([]);
+                      setAgentHistoryWarning(false);
+                    }}>이력 삭제</button>
+                  </div>
+                  <ul>
+                    {[...agentRuns].reverse().slice(0, 10).map((run) => (
+                      <li key={run.id}>
+                        <button
+                          type="button"
+                          className="agent-history-item"
+                          onClick={() => {
+                            setOwner(run.owner);
+                            setRepository(run.repository);
+                            setRef(run.ref);
+                            setTask(run.task);
+                            clearAgentPlan();
+                            setProposal(null);
+                            setPlanningError("");
+                          }}
+                        >
+                          <span className={`agent-history-status ${run.status}`}>
+                            {run.status === "planning" ? "분석 중" : run.status === "planned" ? "계획 완료" : "실패"}
+                          </span>
+                          <span className="agent-history-task">{run.task}</span>
+                          <span className="agent-history-repository">{run.owner}/{run.repository} · {run.ref}</span>
+                          {run.summary && <span className="agent-history-summary">{run.summary}</span>}
+                          {run.error && <span className="agent-history-error">{run.error}</span>}
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
               <button
                 className="repo-plan-button"
                 type="button"
