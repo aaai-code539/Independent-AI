@@ -65,8 +65,9 @@ h1 { margin: 0; font-size: clamp(25px, 5vw, 36px); letter-spacing: -1.5px; font-
 
 .message-list { display: flex; flex-direction: column; gap: 30px; padding: 28px 0; }
 .message { display: flex; gap: 14px; align-items: flex-start; width: 100%; }
-.message.user { align-self: flex-start; justify-content: flex-start; }
-.message.user .message-body { flex: 0 1 auto; max-width: min(82%, 680px); }
+.message.user { align-self: flex-start; justify-content: flex-start; margin-right: auto; }
+.message.user .message-body { flex: 0 1 auto; width: fit-content; max-width: min(82%, 680px); }
+.message.user .message-content { max-width: 100%; }
 .message.user .message-content { display: inline-block; padding: 10px 14px; border: 1px solid #ffffff16; border-radius: 4px 16px 16px 16px; background: #252730; color: #f0f0f3; }
 .message-avatar { flex: 0 0 30px; width: 30px; height: 30px; display: grid; place-items: center; border: 1px solid #ffffff20; border-radius: 10px; color: #bfc0c9; font-size: 9px; font-weight: 700; }
 .message.assistant .message-avatar { background: #d9d9df; color: #111217; border-color: transparent; font-size: 16px; }
