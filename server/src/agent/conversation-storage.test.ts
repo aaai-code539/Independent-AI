@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  parseAgentRuns,
   parseConversation,
   serializeConversation,
   type ConversationMessage,
@@ -57,7 +58,6 @@ describe("parseConversation", () => {
 
 describe("parseAgentRuns", () => {
   it("accepts bounded run records and drops malformed entries", async () => {
-    const { parseAgentRuns } = await import("../../../apps/web/src/conversation-storage.js");
     const parsed = parseAgentRuns(JSON.stringify([
       {
         id: "run-1",
@@ -79,7 +79,6 @@ describe("parseAgentRuns", () => {
   });
 
   it("rejects malformed and oversized run history payloads", async () => {
-    const { parseAgentRuns } = await import("../../../apps/web/src/conversation-storage.js");
     expect(parseAgentRuns("{broken")).toEqual([]);
     expect(parseAgentRuns("x".repeat(250_001))).toEqual([]);
   });
