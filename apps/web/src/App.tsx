@@ -14,6 +14,12 @@ type ProviderChunk = {
   }>;
 };
 
+type AvailableModel = {
+  id: string;
+  provider: string;
+  active: boolean;
+};
+
 const API_BASE = import.meta.env.VITE_API_BASE_URL ?? "";
 
 function createId(): string {
@@ -27,6 +33,10 @@ export default function App() {
   const [chatMode, setChatMode] = useState<"general" | "ui_design">("general");
   const [isSending, setIsSending] = useState(false);
   const [error, setError] = useState("");
+  const [plusMenuOpen, setPlusMenuOpen] = useState(false);
+  const [models, setModels] = useState<AvailableModel[]>([]);
+  const [modelsLoading, setModelsLoading] = useState(false);
+  const [modelsError, setModelsError] = useState("");
   const abortRef = useRef<AbortController | null>(null);
   const bottomRef = useRef<HTMLDivElement | null>(null);
 
@@ -44,6 +54,42 @@ export default function App() {
   }, [messages]);
 
   useEffect(() => () => abortRef.current?.abort(), []);
+
+  async function loadAvailableModels(): Promise<void> {
+    if (modelsLoading) return;
+    setModelsLoading(true);
+    setModelsError("");
+
+    try {
+      const response = await fetch(`${API_BASE}/api/models`);
+      if (!response.ok) throw new Error(`모델 목록 조회 실패 (${response.status})`);
+      const body: unknown = await response.json();
+      if (
+        typeof body !== "object" ||
+        body === null ||
+        !("models" in body) ||
+        !Array.isArray(body.models)
+      ) {
+        throw new Error("모델 목록 응답 형식이 올바르지 않아.");
+      }
+
+      const available = body.models.filter((item): item is AvailableModel =>
+        typeof item === "object" &&
+        item !== null &&
+        "id" in item &&
+        typeof item.id === "string" &&
+        "provider" in item &&
+        typeof item.provider === "string" &&
+        "active" in item &&
+        typeof item.active === "boolean"
+      );
+      setModels(available);
+    } catch (cause) {
+      setModelsError(cause instanceof Error ? cause.message : "모델 목록을 불러오지 못했어.");
+    } finally {
+      setModelsLoading(false);
+    }
+  }
 
   async function sendMessage(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
