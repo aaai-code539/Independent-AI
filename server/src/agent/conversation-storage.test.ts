@@ -82,4 +82,20 @@ describe("parseAgentRuns", () => {
     expect(parseAgentRuns("{broken")).toEqual([]);
     expect(parseAgentRuns("x".repeat(250_001))).toEqual([]);
   });
+  it("marks interrupted planning records as incomplete after reload", () => {
+    const parsed = parseAgentRuns(JSON.stringify([{
+      id: "run-pending",
+      task: "Investigate a failing test",
+      owner: "octocat",
+      repository: "hello-world",
+      ref: "main",
+      status: "planning",
+      createdAt: "2026-12-28T00:00:00.000Z",
+      updatedAt: "2026-12-28T00:00:01.000Z",
+    }]));
+
+    expect(parsed[0]?.status).toBe("failed");
+    expect(parsed[0]?.error).toContain("새로고침");
+  });
+
 });
