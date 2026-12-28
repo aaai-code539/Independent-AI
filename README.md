@@ -2,25 +2,68 @@
 
 Chat-first independent AI assistant focused on autonomous coding agents.
 
-## Product direction
+## Current implementation
 
-- Chat-first interface
-- API-based model providers behind server-side adapters
+- Responsive React + TypeScript chat interface in `apps/web`
+- Fastify + TypeScript API in `server`
+- OpenAI-compatible server-side model adapter with SSE streaming
+- Zod request and environment validation
+- API keys stay on the server and are never sent to the browser
+
+## Run locally
+
+Requirements: Node.js 20+ and npm.
+
+1. Install dependencies from the repository root:
+
+   ```bash
+   npm install
+   ```
+
+2. Copy `server/.env.example` to `server/.env` and set `MODEL_API_KEY`.
+   Choose a model supported by the provider in `MODEL_NAME`.
+
+3. Start the API in one terminal:
+
+   ```bash
+   npm run dev
+   ```
+
+4. Start the web client in another terminal:
+
+   ```bash
+   npm run dev:web
+   ```
+
+5. Open `http://localhost:5173`.
+
+The Vite development server proxies `/api` requests to the API at
+`http://localhost:3001`. Keep real credentials out of Git.
+
+## API
+
+- `GET /health` — API process health
+- `POST /api/chat` — streamed chat completion (SSE)
+
+Example request:
+
+```json
+{
+  "messages": [
+    { "role": "user", "content": "안녕" }
+  ]
+}
+```
+
+## Planned architecture
+
 - Coding-agent workflow: inspect, plan, edit, test, debug, report
 - Persistent conversations, projects, and agent execution history
 - Sandboxed command execution; never execute untrusted code in the API process
-
-## Architecture
-
-- `apps/web`: chat client
-- `server`: API, orchestration, model adapters, tools, memory
-- `packages/shared`: shared contracts and schemas
-- `migrations`: database schema changes
-
-## Development status
-
-Initial repository scaffold. No provider credentials or production execution sandbox are configured yet.
+- Explicit approval for destructive or externally visible actions
 
 ## Security
 
-Keep API keys on the server. Treat repositories and uploaded files as untrusted input. Require explicit approval for destructive or externally visible actions.
+Treat repositories and uploaded files as untrusted input. Keep provider keys on
+the server. Apply narrow tool permissions and isolate code execution from the API
+process before enabling autonomous repository changes.
