@@ -303,27 +303,76 @@ export default function App() {
         </div>
         {error && <p className="error-message">{error}</p>}
         {storageWarning && <p className="error-message">대화를 이 기기에 저장하지 못했어. 브라우저 저장 공간을 확인해 줘.</p>}
-        <form className="composer" onSubmit={sendMessage}>
-          <textarea
-            value={input}
-            onChange={(event) => setInput(event.target.value)}
-            onKeyDown={(event) => {
-              if (event.key === "Enter" && !event.shiftKey) {
-                event.preventDefault();
-                event.currentTarget.form?.requestSubmit();
-              }
-            }}
-            placeholder="Independent AI에게 메시지 보내기"
-            rows={1}
-            maxLength={12000}
-            aria-label="메시지 입력"
-          />
-          {isSending ? (
-            <button className="send-button stop-button" type="button" onClick={stopGeneration} aria-label="응답 중지">■</button>
-          ) : (
-            <button className="send-button" type="submit" disabled={!input.trim()} aria-label="메시지 전송">↑</button>
+        <div className="composer-shell">
+          {plusMenuOpen && (
+            <div className="plus-menu" role="menu" aria-label="추가 기능">
+              <button type="button" className="plus-menu-item" role="menuitem" onClick={() => void loadAvailableModels()}>
+                <span className="plus-menu-icon">◈</span>
+                <span>모델 선택</span>
+                <span className="plus-menu-arrow">›</span>
+              </button>
+              <div className="model-list" aria-live="polite">
+                {modelsLoading && <p className="model-hint">사용 가능한 모델 확인 중…</p>}
+                {modelsError && <p className="model-error">{modelsError}</p>}
+                {!modelsLoading && !modelsError && models.length === 0 && <p className="model-hint">등록된 모델이 없어. 서버 모델 설정을 확인해 줘.</p>}
+                {models.map((model) => (
+                  <div className={`model-row ${model.active ? "active" : ""}`} key={model.id}>
+                    <span className="model-name">{model.id}</span>
+                    <span className="model-provider">{model.provider}</span>
+                    {model.active && <span className="model-active">사용 중</span>}
+                  </div>
+                ))}
+                <p className="model-hint">현재는 서버에 설정된 기본 모델을 표시해. 모델 전환 기능은 아직 연결되지 않았어.</p>
+              </div>
+              <button type="button" className="plus-menu-item" role="menuitem" onClick={() => {
+                setPlusMenuOpen(false);
+                document.querySelector(".repo-workspace")?.scrollIntoView({ behavior: "smooth", block: "start" });
+              }}>
+                <span className="plus-menu-icon">⌘</span>
+                <span>GitHub 저장소 연결</span>
+                <span className="plus-menu-arrow">↗</span>
+              </button>
+              <button type="button" className="plus-menu-item" role="menuitem" onClick={() => setChatMode((current) => current === "general" ? "ui_design" : "general")}>
+                <span className="plus-menu-icon">✳</span>
+                <span>UI 디자인 모드</span>
+                <span className="plus-menu-arrow">{chatMode === "ui_design" ? "켜짐" : "끔"}</span>
+              </button>
+            </div>
           )}
-        </form>
+          <form className="composer" onSubmit={sendMessage}>
+            <button
+              className={`plus-trigger ${plusMenuOpen ? "open" : ""}`}
+              type="button"
+              aria-label="추가 기능 열기"
+              aria-expanded={plusMenuOpen}
+              onClick={() => {
+                setPlusMenuOpen((open) => !open);
+                if (!plusMenuOpen && models.length === 0) void loadAvailableModels();
+              }}
+            >
+              {plusMenuOpen ? "×" : "+"}
+            </button>
+            <textarea
+              value={input}
+              onChange={(event) => setInput(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key === "Enter" && !event.shiftKey) {
+                  event.preventDefault();
+                  event.currentTarget.form?.requestSubmit();
+                }
+              }}
+              placeholder="Independent AI에게 메시지 보내기"
+              rows={1}
+              maxLength={12000}
+              aria-label="메시지 입력"
+            />
+            {isSending ? (
+              <button className="send-button stop-button" type="button" onClick={stopGeneration} aria-label="응답 중지">■</button>
+            ) : (
+              <button className="send-button" type="submit" disabled={!input.trim()} aria-label="메시지 전송">↑</button>
+            )}
+          </form>
+        </div>
         <p className="disclaimer">대화는 이 기기의 브라우저에 저장돼. Independent AI는 실수를 할 수 있어. 중요한 결과는 검증해 줘.</p>
       </footer>
     </main>
