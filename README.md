@@ -44,6 +44,9 @@ The Vite development server proxies `/api` requests to the API at
 
 - `GET /health` — API process health
 - `POST /api/chat` — streamed chat completion (SSE)
+- `GET /api/agent/repository/:owner/:repo/tree?ref=main` — list files in a public GitHub repository
+- `GET /api/agent/repository/:owner/:repo/file?path=src/index.ts&ref=main` — read one public repository file
+- `POST /api/agent/plan` — create a coding plan; optionally pass a `repository` object with `owner`, `repo`, and `ref` so the planner inspects the repository first
 
 Example request:
 
@@ -54,6 +57,25 @@ Example request:
   ]
 }
 ```
+
+Repository inspection currently supports public GitHub repositories only. Private repository access
+will require per-user GitHub authorization; do not add a shared personal access token to the server.
+
+Example planning request:
+
+```json
+{
+  "task": "Find the cause of the failing login flow and propose a fix",
+  "repository": {
+    "owner": "octocat",
+    "repo": "example",
+    "ref": "main"
+  }
+}
+```
+
+The planner reads the file tree and a small set of likely entry files (such as README and
+package manifests). It does not edit files or execute commands yet.
 
 ## Planned architecture
 
