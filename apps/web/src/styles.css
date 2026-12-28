@@ -1,7 +1,14 @@
 @import url("https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Noto+Sans+KR:wght@400;500;600;700&display=swap");
 
+@font-face {
+  font-family: "Cafe24AnemoneAir";
+  src: url("https://cdn.jsdelivr.net/gh/projectnoonnu/noonfonts_2202@1.0/Cafe24Ohsquareair.woff") format("woff");
+  font-weight: 400;
+  font-display: swap;
+}
+
 :root {
-  font-family: "DM Sans", "Noto Sans KR", sans-serif;
+  font-family: "Cafe24AnemoneAir", "DM Sans", "Noto Sans KR", sans-serif;
   color: #f2f2f3;
   background: #101114;
   font-synthesis: none;
