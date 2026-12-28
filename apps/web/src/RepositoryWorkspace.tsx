@@ -628,7 +628,7 @@ export default function RepositoryWorkspace({
                   invalidateRepositorySelection();
                   setOwner(event.target.value);
                 }}
-                disabled={isLoadingFiles || isGenerating}
+                disabled={isLoadingFiles || isGenerating || isPlanning || isApplying || isDiagnosing}
                 maxLength={100}
                 autoComplete="off"
                 spellCheck={false}
@@ -642,7 +642,7 @@ export default function RepositoryWorkspace({
                   invalidateRepositorySelection();
                   setRepository(event.target.value);
                 }}
-                disabled={isLoadingFiles || isGenerating}
+                disabled={isLoadingFiles || isGenerating || isPlanning || isApplying || isDiagnosing}
                 maxLength={100}
                 autoComplete="off"
                 spellCheck={false}
@@ -656,7 +656,7 @@ export default function RepositoryWorkspace({
                   invalidateRepositorySelection();
                   setRef(event.target.value);
                 }}
-                disabled={isLoadingFiles || isGenerating}
+                disabled={isLoadingFiles || isGenerating || isPlanning || isApplying || isDiagnosing}
                 maxLength={250}
                 autoComplete="off"
                 spellCheck={false}
@@ -666,7 +666,7 @@ export default function RepositoryWorkspace({
               className="repo-connect-button"
               type="button"
               onClick={() => void connectRepository()}
-              disabled={isLoadingFiles || isGenerating}
+              disabled={isLoadingFiles || isGenerating || isPlanning || isApplying || isDiagnosing}
             >
               {isLoadingFiles ? "불러오는 중…" : "파일 불러오기"}
             </button>
@@ -688,7 +688,7 @@ export default function RepositoryWorkspace({
                       <input
                         type="checkbox"
                         checked={checked}
-                        disabled={!checked && selectedPaths.length >= 5}
+                        disabled={isPlanning || isGenerating || isApplying || isDiagnosing || (!checked && selectedPaths.length >= 5)}
                         onChange={() => togglePath(file.path)}
                       />
                       <span>{file.path}</span>
@@ -701,6 +701,7 @@ export default function RepositoryWorkspace({
                 AI에게 시킬 코드 작업
                 <textarea
                   value={task}
+                  disabled={isPlanning || isGenerating || isApplying || isDiagnosing}
                   onChange={(event) => {
                     setTask(event.target.value);
                     setProposal(null);
@@ -718,7 +719,7 @@ export default function RepositoryWorkspace({
                 className="repo-plan-button"
                 type="button"
                 onClick={() => void createAgentPlan()}
-                disabled={isPlanning || isGenerating || !task.trim() || files.length === 0}
+                disabled={isPlanning || isGenerating || isApplying || isDiagnosing || !task.trim() || files.length === 0}
               >
                 {isPlanning ? "AI가 저장소 구조를 분석 중…" : "AI가 작업 분석 · 파일 자동 선택"}
               </button>
@@ -749,7 +750,7 @@ export default function RepositoryWorkspace({
                 className="repo-generate-button"
                 type="button"
                 onClick={() => void generateProposal()}
-                disabled={isGenerating || selectedPaths.length === 0 || !task.trim()}
+                disabled={isGenerating || isPlanning || isApplying || isDiagnosing || selectedPaths.length === 0 || !task.trim()}
               >
                 {isGenerating ? "AI가 코드를 분석하고 있어…" : "AI 수정안 생성"}
               </button>
