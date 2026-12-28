@@ -113,8 +113,8 @@ is intentionally not requested.
 The apply endpoint requires a connected GitHub session and a same-origin request. It
 checks every original blob SHA to reject stale proposals, preserves regular-file modes,
 creates a unique branch and commit, then opens a draft pull request. It does not merge the
-PR or run repository commands. The workspace can query GitHub check runs and combined commit
-status to show whether repository CI passed, failed, or is still running. This reads existing
+PR or run repository commands. The workspace automatically polls GitHub check runs and combined commit
+status while validation is pending, then stops polling when checks pass or fail. This reads existing
 GitHub checks; it does not execute arbitrary commands on the API server. If checks fail, the workspace can ask the model to analyze the available failed-check summaries and propose next actions. The diagnosis is evidence-limited and is not a substitute for reviewing the full workflow logs. From the diagnosis panel, the user can ask the agent to generate a follow-up proposal using the failed-check findings and the currently selected files; that proposal still requires explicit review and approval. Review the PR before merging.
 
 ## Planned architecture
