@@ -32,6 +32,13 @@ type VerificationCheck = {
   htmlUrl: string | null;
 };
 
+type AgentPlan = {
+  summary: string;
+  assumptions: string[];
+  steps: Array<{ title: string; description: string; files: string[] }>;
+  verification: string[];
+};
+
 type RepositoryWorkspaceProps = {
   apiBase: string;
 };
@@ -65,6 +72,55 @@ function parseRepositoryFiles(value: unknown): RepositoryFile[] {
     }
     return [];
   });
+}
+
+
+function parseAgentPlan(value: unknown): AgentPlan {
+  if (!isRecord(value) || !isRecord(value.plan)) {
+    throw new Error("AI 작업 계획 응답 형식이 올바르지 않아.");
+  }
+
+  const plan = value.plan;
+  if (
+    typeof plan.summary !== "string" ||
+    !Array.isArray(plan.assumptions) ||
+    !Array.isArray(plan.steps) ||
+    !Array.isArray(plan.verification)
+  ) {
+    throw new Error("AI 작업 계획에 필수 항목이 없어.");
+  }
+
+  const steps = plan.steps.map((item): AgentPlan["steps"][number] => {
+    if (
+      !isRecord(item) ||
+      typeof item.title !== "string" ||
+      typeof item.description !== "string" ||
+      !Array.isArray(item.files) ||
+      !item.files.every((path) => typeof path === "string")
+    ) {
+      throw new Error("AI 작업 단계 형식이 올바르지 않아.");
+    }
+
+    return {
+      title: item.title,
+      description: item.description,
+      files: item.files,
+    };
+  });
+
+  if (
+    !plan.assumptions.every((item) => typeof item === "string") ||
+    !plan.verification.every((item) => typeof item === "string")
+  ) {
+    throw new Error("AI 작업 계획의 설명 또는 검증 항목이 올바르지 않아.");
+  }
+
+  return {
+    summary: plan.summary,
+    assumptions: plan.assumptions,
+    steps,
+    verification: plan.verification,
+  };
 }
 
 function parseChangeProposal(value: unknown): ChangeProposal {
@@ -124,6 +180,9 @@ export default function RepositoryWorkspace({
   const [files, setFiles] = useState<RepositoryFile[]>([]);
   const [selectedPaths, setSelectedPaths] = useState<string[]>([]);
   const [task, setTask] = useState("");
+  const [agentPlan, setAgentPlan] = useState<AgentPlan | null>(null);
+  const [isPlanning, setIsPlanning] = useState(false);
+  const [planningError, setPlanningError] = useState("");
   const [isLoadingFiles, setIsLoadingFiles] = useState(false);
   const [isGenerating, setIsGenerating] = useState(false);
   const [repositoryError, setRepositoryError] = useState("");
@@ -168,6 +227,11 @@ export default function RepositoryWorkspace({
     return () => controller.abort();
   }, [apiBase]);
 
+  function clearAgentPlan(): void {
+    setAgentPlan(null);
+    setPlanningError("");
+  }
+
   function clearPullRequestResult(): void {
     setApplyError("");
     setPullRequestUrl("");
@@ -175,6 +239,56 @@ export default function RepositoryWorkspace({
     setVerificationState(null);
     setVerificationChecks([]);
     setVerificationError("");
+  }
+
+  async function createAgentPlan(): Promise<void> {
+    if (isPlanning) return;
+    if (!task.trim() || files.length === 0) {
+      setPlanningError("저장소 파일을 불러오고 작업 내용을 입력해 줘.");
+      return;
+    }
+
+    setIsPlanning(true);
+    setPlanningError("");
+    setAgentPlan(null);
+    setProposal(null);
+    clearPullRequestResult();
+
+    try {
+      const response = await fetch(`${apiBase}/api/agent/plan`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          task: task.trim(),
+          repository: {
+            owner: owner.trim(),
+            repo: repository.trim(),
+            ref: ref.trim(),
+          },
+        }),
+      });
+
+      if (!response.ok) {
+        throw new Error(await getApiError(response, `작업 분석 실패 (${response.status})`));
+      }
+
+      const body: unknown = await response.json();
+      const plan = parseAgentPlan(body);
+      const availablePaths = new Set(files.map((file) => file.path));
+      const recommendedPaths = [...new Set(plan.steps.flatMap((step) => step.files))]
+        .filter((path) => availablePaths.has(path))
+        .slice(0, 5);
+
+      setAgentPlan(plan);
+      setSelectedPaths(recommendedPaths);
+      if (recommendedPaths.length === 0) {
+        setPlanningError("계획은 만들었지만 파일 목록과 일치하는 경로를 찾지 못했어. 아래 목록에서 파일을 직접 선택해 줘.");
+      }
+    } catch (cause) {
+      setPlanningError(cause instanceof Error ? cause.message : "작업 계획을 만들지 못했어.");
+    } finally {
+      setIsPlanning(false);
+    }
   }
 
   async function connectRepository(): Promise<void> {
@@ -191,6 +305,7 @@ export default function RepositoryWorkspace({
     setRepositoryError("");
     setProposalError("");
     setProposal(null);
+    clearAgentPlan();
     clearPullRequestResult();
     setFiles([]);
     setSelectedPaths([]);
@@ -225,6 +340,7 @@ export default function RepositoryWorkspace({
   }
 
   function invalidateRepositorySelection(): void {
+    clearAgentPlan();
     clearPullRequestResult();
     setFiles([]);
     setSelectedPaths([]);
@@ -523,6 +639,7 @@ export default function RepositoryWorkspace({
                   onChange={(event) => {
                     setTask(event.target.value);
                     setProposal(null);
+                    clearAgentPlan();
                     clearPullRequestResult();
                   }}
                   placeholder="예: 로그인 요청에서 토큰 만료 처리를 수정하고 오류 응답을 명확하게 만들어 줘."
@@ -530,6 +647,36 @@ export default function RepositoryWorkspace({
                   rows={3}
                 />
               </label>
+
+              {planningError && <p className="repo-error">{planningError}</p>}
+              <button
+                className="repo-plan-button"
+                type="button"
+                onClick={() => void createAgentPlan()}
+                disabled={isPlanning || isGenerating || !task.trim() || files.length === 0}
+              >
+                {isPlanning ? "AI가 저장소 구조를 분석 중…" : "AI가 작업 분석 · 파일 자동 선택"}
+              </button>
+
+              {agentPlan && (
+                <div className="agent-plan">
+                  <strong>작업 계획</strong>
+                  <p>{agentPlan.summary}</p>
+                  <ol>
+                    {agentPlan.steps.map((step, index) => (
+                      <li key={`${step.title}-${index}`}>
+                        <b>{step.title}</b>
+                        <span>{step.description}</span>
+                      </li>
+                    ))}
+                  </ol>
+                  {agentPlan.verification.length > 0 && (
+                    <div className="agent-plan-verification">
+                      검증 예정: {agentPlan.verification.join(" · ")}
+                    </div>
+                  )}
+                </div>
+              )}
 
               {proposalError && <p className="repo-error">{proposalError}</p>}
 
