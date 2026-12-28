@@ -1,4 +1,7 @@
 import Fastify from "fastify";
+import fastifyStatic from "@fastify/static";
+import { resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 import { env } from "./config/env.js";
 import { registerChatRoutes } from "./chat/routes.js";
 import { registerAgentRoutes } from "./agent/routes.js";
@@ -32,6 +35,28 @@ await registerGitHubChecksRoutes(app);
 await registerGitHubDiagnosisRoutes(app);
 await registerGitHubWorkflowRoutes(app);
 await registerAgentHistoryRoutes(app);
+
+const webRoot = resolve(
+  fileURLToPath(new URL(".", import.meta.url)),
+  "../../apps/web/dist",
+);
+
+await app.register(fastifyStatic, {
+  root: webRoot,
+  wildcard: false,
+  index: ["index.html"],
+});
+
+app.setNotFoundHandler(async (request, reply) => {
+  if (request.url.startsWith("/api/")) {
+    return reply.code(404).send({
+      error: "Not Found",
+      message: "The requested API endpoint does not exist.",
+    });
+  }
+
+  return reply.sendFile("index.html");
+});
 
 app.addHook("onClose", async () => {
   await closeAgentHistoryPool();
