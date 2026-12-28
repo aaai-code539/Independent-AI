@@ -247,6 +247,36 @@
   color: #b6b8c3;
 }
 
+
+.repo-diagnose-button {
+  width: 100%;
+  min-height: 38px;
+  margin-top: 10px;
+  border: 1px solid #ffffff22;
+  border-radius: 8px;
+  background: #3a2c2d;
+  color: #f0dada;
+  font-size: 10px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.repo-diagnose-button:disabled { opacity: .45; cursor: default; }
+.ci-diagnosis {
+  margin-top: 10px;
+  padding: 12px;
+  border: 1px solid #ffffff18;
+  border-radius: 9px;
+  background: #101116aa;
+  color: #bfc1ca;
+  font-size: 10px;
+  line-height: 1.7;
+}
+.ci-diagnosis strong { color: #e3e3e9; }
+.ci-diagnosis p { margin: 8px 0; white-space: pre-wrap; }
+.ci-diagnosis b { display: block; margin-top: 9px; color: #d2d3dc; }
+.ci-diagnosis ul, .ci-diagnosis ol { margin: 4px 0 0; padding-left: 18px; }
+.ci-diagnosis li { padding: 2px 0; }
+
 @media (max-width: 600px) {
   .repo-fields { grid-template-columns: 1fr 1fr; }
   .repo-fields label:nth-child(3) { grid-column: 1 / 2; }
