@@ -67,8 +67,50 @@ export async function listRepositoryFiles(
     throw new Error("Invalid Git reference.");
   }
 
+  let branch = ref;
+
+  if (branch === "HEAD") {
+    const repositoryInfo: unknown = await githubGet(
+      `${GITHUB_API}/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repository)}`,
+    );
+
+    if (
+      typeof repositoryInfo !== "object" ||
+      repositoryInfo === null ||
+      !("default_branch" in repositoryInfo) ||
+      typeof repositoryInfo.default_branch !== "string"
+    ) {
+      throw new Error("GitHub did not return the repository default branch.");
+    }
+
+    branch = repositoryInfo.default_branch;
+  }
+
+  const branchInfo: unknown = await githubGet(
+    `${GITHUB_API}/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repository)}/branches/${encodeURIComponent(branch)}`,
+  );
+
+  if (
+    typeof branchInfo !== "object" ||
+    branchInfo === null ||
+    !("commit" in branchInfo) ||
+    typeof branchInfo.commit !== "object" ||
+    branchInfo.commit === null ||
+    !("commit" in branchInfo.commit) ||
+    typeof branchInfo.commit.commit !== "object" ||
+    branchInfo.commit.commit === null ||
+    !("tree" in branchInfo.commit.commit) ||
+    typeof branchInfo.commit.commit.tree !== "object" ||
+    branchInfo.commit.commit.tree === null ||
+    !("sha" in branchInfo.commit.commit.tree) ||
+    typeof branchInfo.commit.commit.tree.sha !== "string"
+  ) {
+    throw new Error("GitHub did not return the repository tree SHA.");
+  }
+
+  const treeSha = branchInfo.commit.commit.tree.sha;
   const url = new URL(
-    `${GITHUB_API}/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repository)}/git/trees/${encodeURIComponent(ref)}`,
+    `${GITHUB_API}/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repository)}/git/trees/${encodeURIComponent(treeSha)}`,
   );
   url.searchParams.set("recursive", "1");
 
