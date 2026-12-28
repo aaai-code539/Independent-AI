@@ -92,3 +92,105 @@ export function clearConversation(): boolean {
     return false;
   }
 }
+
+
+export type AgentRunRecord = {
+  id: string;
+  task: string;
+  owner: string;
+  repository: string;
+  ref: string;
+  status: "planning" | "planned" | "failed";
+  summary?: string;
+  error?: string;
+  createdAt: string;
+  updatedAt: string;
+};
+
+const AGENT_RUNS_KEY = "independent-ai.agent-runs.v1";
+const MAX_AGENT_RUNS = 30;
+const MAX_AGENT_TASK_CHARS = 4000;
+const MAX_AGENT_SUMMARY_CHARS = 1000;
+
+export function parseAgentRuns(value: string | null): AgentRunRecord[] {
+  if (!value || value.length > 250_000) return [];
+
+  try {
+    const parsed: unknown = JSON.parse(value);
+    if (!Array.isArray(parsed)) return [];
+
+    return parsed.slice(-MAX_AGENT_RUNS).flatMap((item): AgentRunRecord[] => {
+      if (
+        !isRecord(item) ||
+        typeof item.id !== "string" ||
+        item.id.length < 1 ||
+        item.id.length > 100 ||
+        typeof item.task !== "string" ||
+        item.task.length < 1 ||
+        item.task.length > MAX_AGENT_TASK_CHARS ||
+        typeof item.owner !== "string" ||
+        item.owner.length > 100 ||
+        typeof item.repository !== "string" ||
+        item.repository.length > 100 ||
+        typeof item.ref !== "string" ||
+        item.ref.length > 250 ||
+        !["planning", "planned", "failed"].includes(String(item.status)) ||
+        typeof item.createdAt !== "string" ||
+        typeof item.updatedAt !== "string"
+      ) {
+        return [];
+      }
+
+      const record: AgentRunRecord = {
+        id: item.id,
+        task: item.task,
+        owner: item.owner,
+        repository: item.repository,
+        ref: item.ref,
+        status: item.status as AgentRunRecord["status"],
+        createdAt: item.createdAt,
+        updatedAt: item.updatedAt,
+      };
+
+      if (typeof item.summary === "string") {
+        record.summary = item.summary.slice(0, MAX_AGENT_SUMMARY_CHARS);
+      }
+      if (typeof item.error === "string") {
+        record.error = item.error.slice(0, 500);
+      }
+
+      return [record];
+    });
+  } catch {
+    return [];
+  }
+}
+
+export function loadAgentRuns(): AgentRunRecord[] {
+  try {
+    return parseAgentRuns(window.localStorage.getItem(AGENT_RUNS_KEY));
+  } catch {
+    return [];
+  }
+}
+
+export function saveAgentRuns(runs: AgentRunRecord[]): boolean {
+  try {
+    window.localStorage.setItem(
+      AGENT_RUNS_KEY,
+      JSON.stringify(runs.slice(-MAX_AGENT_RUNS)),
+    );
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function clearAgentRuns(): boolean {
+  try {
+    window.localStorage.removeItem(AGENT_RUNS_KEY);
+    return true;
+  } catch {
+    return false;
+  }
+}
