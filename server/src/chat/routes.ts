@@ -4,9 +4,10 @@ import { env } from "../config/env.js";
 import { requestChatCompletion, type ChatMessage } from "../models/openai-compatible.js";
 
 const chatRequestSchema = z.object({
+  mode: z.enum(["general", "ui_design"]).default("general"),
   messages: z.array(
     z.object({
-      role: z.enum(["system", "user", "assistant"]),
+      role: z.enum(["user", "assistant"]),
       content: z.string().trim().min(1).max(12000),
     }),
   ).min(1).max(40),
@@ -47,7 +48,22 @@ export async function registerChatRoutes(app: FastifyInstance): Promise<void> {
           model: env.MODEL_NAME,
           timeoutMs: env.MODEL_REQUEST_TIMEOUT_MS,
         },
-        parsed.data.messages as ChatMessage[],
+        [
+          ...(parsed.data.mode === "ui_design"
+            ? [{
+                role: "system" as const,
+                content: [
+                  "You are a senior product designer and frontend engineer specializing in high-quality user interfaces.",
+                  "For UI tasks, first identify the user goal, content hierarchy, key states, and responsive constraints.",
+                  "Produce polished, implementation-ready interfaces with deliberate spacing, typography, color contrast, visual hierarchy, and consistent components.",
+                  "Cover mobile and desktop layouts, loading/empty/error/success states, keyboard accessibility, semantic HTML, and reduced-motion preferences when relevant.",
+                  "Respect the existing framework and design system. Inspect provided code before proposing changes; avoid unnecessary rewrites and invented dependencies.",
+                  "Explain important tradeoffs briefly. Never claim code was run or verified unless actual test results are available.",
+                ].join(" "),
+              }]
+            : []),
+          ...parsed.data.messages,
+        ] as ChatMessage[],
         controller.signal,
       );
     } catch (error) {
