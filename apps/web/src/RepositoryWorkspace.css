@@ -402,3 +402,31 @@
   line-height: 1.5;
 }
 .agent-history-error { color: #e39b9b; }
+
+
+/* Olive workspace surfaces */
+.repo-workspace { border-color: #292b24; border-radius: 18px; background: #191b16; }
+.repo-toggle { color: #f1f0e9; }
+.repo-toggle-icon, .repo-toggle-chevron { color: #a3a18a; }
+.repo-toggle-hint { color: #92938a; }
+.repo-panel { border-top-color: #292b24; }
+.repo-fields label, .repo-task-label { color: #a3a18a; }
+.repo-fields input, .repo-task-label textarea { border-color: #3a3d33; background: #090a08; color: #f1f0e9; }
+.repo-fields input:focus, .repo-task-label textarea:focus { border-color: #777b5c; }
+.repo-connect-button, .repo-generate-button { border-color: #777b5c; background: #777b5c; color: #090a08; }
+.repo-file-heading, .proposal-heading, .proposal-summary, .proposal-checks { color: #d0d0c5; }
+.repo-file-list, .proposal-file, .verification-result, .agent-plan, .ci-diagnosis { border-color: #292b24; background: #11130f; }
+.repo-file-item { color: #d0d0c5; }
+.repo-file-item:hover { background: #191b16; }
+.repo-task-label textarea, .workflow-dispatch-panel select, .workflow-dispatch-panel textarea { border-color: #3a3d33; background: #090a08; color: #f1f0e9; }
+.repo-plan-button, .repo-checks-button, .repo-repair-button { border-color: #3a3d33; background: #22251e; color: #e6e3ca; }
+.repo-apply-button { border-color: #779a66; background: #779a66; color: #090a08; }
+.proposal-file h3, .agent-plan > strong, .verification-result strong, .ci-diagnosis strong { color: #f1f0e9; }
+.proposal-file pre { background: #090a08; color: #e1e1d8; }
+.github-auth-connected { color: #9caf85; }
+.github-auth-button { border-color: #3a3d33; background: #22251e; color: #e6e3ca; }
+.agent-history { border-color: #292b24; background: #11130f; }
+.agent-history-heading { color: #d0d0c5; }
+.agent-history-item { border-color: #292b24; background: #090a08; color: #d0d0c5; }
+.agent-history-item:hover { border-color: #777b5c; }
+.agent-history-repository, .agent-history-summary, .agent-history-error { color: #92938a; }
