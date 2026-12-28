@@ -334,3 +334,71 @@
 .workflow-dispatch-actions button {
   flex: 1 1 150px;
 }
+
+.agent-history {
+  margin: 14px 0;
+  padding: 13px;
+  border: 1px solid #ffffff16;
+  border-radius: 12px;
+  background: #ffffff05;
+}
+.agent-history-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 10px;
+  color: #d7d8df;
+  font-size: 12px;
+}
+.agent-history-heading button {
+  border: 0;
+  background: transparent;
+  color: #aeb0ba;
+  font: inherit;
+  font-size: 10px;
+  cursor: pointer;
+}
+.agent-history ul {
+  display: grid;
+  gap: 7px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.agent-history-item {
+  display: grid;
+  width: 100%;
+  gap: 4px;
+  padding: 10px;
+  border: 1px solid #ffffff12;
+  border-radius: 9px;
+  background: #10111488;
+  color: #c9cad2;
+  text-align: left;
+  cursor: pointer;
+}
+.agent-history-item:hover { border-color: #ffffff35; }
+.agent-history-status {
+  width: fit-content;
+  color: #aeb0ba;
+  font-size: 9px;
+  font-weight: 700;
+}
+.agent-history-status.planned { color: #8fc9a6; }
+.agent-history-status.failed { color: #e39b9b; }
+.agent-history-status.planning { color: #d8c58d; }
+.agent-history-task {
+  overflow-wrap: anywhere;
+  font-size: 11px;
+  line-height: 1.5;
+}
+.agent-history-repository,
+.agent-history-summary,
+.agent-history-error {
+  overflow-wrap: anywhere;
+  color: #858792;
+  font-size: 10px;
+  line-height: 1.5;
+}
+.agent-history-error { color: #e39b9b; }
