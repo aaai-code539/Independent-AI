@@ -16,7 +16,6 @@ export default function App() {
   const [messages, setMessages] = useState<Message[]>(loadConversation);
   const [storageWarning, setStorageWarning] = useState(false);
   const [input, setInput] = useState("");
-  const [chatMode, setChatMode] = useState<"general" | "ui_design">("general");
   const [isSending, setIsSending] = useState(false);
   const [error, setError] = useState("");
   const [plusMenuOpen, setPlusMenuOpen] = useState(false);
@@ -87,7 +86,6 @@ export default function App() {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({
-          mode: chatMode,
           messages: nextMessages.map(({ role, content: text }) => ({ role, content: text })),
         }),
         signal: controller.signal,
@@ -223,7 +221,6 @@ export default function App() {
             <div className="mobile-brand"><span className="brand-mark" aria-hidden="true">&lt;/&gt;</span><span>Independent AI</span></div>
             <div className="workspace-title-row">
               <h1>{conversationTitle}</h1>
-              <span className="mode-badge">{chatMode === "general" ? "일반 대화" : "UI 디자인 모드"}</span>
             </div>
           </div>
           <div className="active-model">
@@ -245,10 +242,6 @@ export default function App() {
                   <button type="button" onClick={() => setInput("새 프로젝트의 아키텍처를 설계해 줘.")}><span>⌘</span> 프로젝트 설계</button>
                   <button type="button" onClick={() => setInput("이 코드의 버그를 찾아서 원인과 수정안을 설명해 줘.")}><span>⌕</span> 코드 디버깅</button>
                   <button type="button" onClick={() => setInput("복잡한 작업을 실행 가능한 단계로 나눠 줘.")}><span>◇</span> 작업 계획</button>
-                  <button type="button" onClick={() => {
-                    setChatMode("ui_design");
-                    setInput("모바일과 데스크톱에서 모두 완성도 높은 UI를 설계하고 구현해 줘. 요구사항을 먼저 정리하고, 시각적 계층·간격·타이포그래피·색상·반응형·접근성을 고려해 실제 적용 가능한 코드로 제안해 줘.");
-                  }}><span>✳</span> UI 디자인 전문</button>
                 </div>
               </div>
             ) : (
@@ -272,10 +265,6 @@ export default function App() {
 
         <footer className="composer-wrap">
           <div className="composer-inner">
-            <div className="mode-switch" role="group" aria-label="AI 작업 모드">
-              <button type="button" className={chatMode === "general" ? "active" : ""} aria-pressed={chatMode === "general"} onClick={() => setChatMode("general")}>일반 대화</button>
-              <button type="button" className={chatMode === "ui_design" ? "active" : ""} aria-pressed={chatMode === "ui_design"} onClick={() => setChatMode("ui_design")}>✳ UI 전문 AI</button>
-            </div>
             {error && <p className="error-message" role="alert">{error}</p>}
             {storageWarning && <p className="error-message">대화를 이 기기에 저장하지 못했어. 브라우저 저장 공간을 확인해 줘.</p>}
             <div className="composer-shell">
@@ -299,9 +288,6 @@ export default function App() {
                   </div>
                   <button type="button" className="plus-menu-item" role="menuitem" onClick={scrollToRepository}>
                     <span className="plus-menu-icon">⌘</span><span>GitHub 저장소 연결</span><span className="plus-menu-arrow">↗</span>
-                  </button>
-                  <button type="button" className="plus-menu-item" role="menuitem" onClick={() => setChatMode((current) => current === "general" ? "ui_design" : "general")}>
-                    <span className="plus-menu-icon">✳</span><span>UI 디자인 모드</span><span className="plus-menu-arrow">{chatMode === "ui_design" ? "켜짐" : "끔"}</span>
                   </button>
                 </div>
               )}
