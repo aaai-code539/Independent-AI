@@ -50,6 +50,8 @@ The Vite development server proxies `/api` requests to the API at
 - `POST /api/agent/propose-changes` — generate a review-only change proposal for 1–5 selected files in a public GitHub repository
 - `GET /api/agent/github/oauth/start` — begin per-user GitHub OAuth
 - `GET /api/agent/github/session` — check GitHub connection status
+- `GET /api/agent/runs?limit=30` — list persistent planning history for the connected GitHub account
+- `GET /api/agent/runs/:id/events` — read the event timeline for one owned agent run
 - `POST /api/agent/github/logout` — clear the current GitHub session
 - `POST /api/agent/apply-changes` — apply an approved proposal to a new branch and open a draft PR
 - `GET /api/agent/github/repository/:owner/:repo/pulls/:number/checks` — inspect CI/check-run status for a pull request
@@ -116,6 +118,16 @@ To enable on-demand execution of existing workflows, use a GitHub App instead:
 
 GitHub App mode omits OAuth scopes and relies on the app's fine-grained permissions and repository installation. It does not broaden the existing OAuth App token. The workflow dispatcher lists active workflows and can dispatch only against an open draft PR authored by the connected account, with an `agent/independent-ai-` head branch in the same repository. A user must confirm each dispatch. The target workflow must support `workflow_dispatch`; the API server never executes its commands itself.
 
+### Persistent agent history (optional PostgreSQL)
+
+Set `DATABASE_URL` to a PostgreSQL connection string and optionally tune `DATABASE_POOL_MAX` (1–20). Then run the schema migration from the repository root:
+
+\`\`\`bash
+npm run db:migrate --workspace @independent-ai/server
+\`\`\`
+
+Planning history is saved only when all three conditions hold: PostgreSQL is configured and migrated, the user is connected to GitHub, and the session contains the stable numeric GitHub account ID. Existing encrypted sessions created before this update remain valid for repository features, but users must reconnect GitHub once to enable account-bound history. The API stores the task, repository reference, plan summary, status, and bounded lifecycle events; it never stores GitHub access tokens or provider keys. Each GitHub account retains its latest 100 planning records. If storage is unavailable, planning remains usable and its response reports `history.saved: false`; history endpoints return an explicit unavailable response instead of pretending data was saved.
+
 The OAuth access token is stored in an encrypted, HttpOnly, Secure, SameSite=Lax cookie
 with an eight-hour application session. It is not written to the database or logged.
 The session encryption key must remain private and stable across server restarts.
@@ -140,7 +152,7 @@ A dedicated on-demand runner for arbitrary commands is not enabled. In GitHub Ap
 ## Planned architecture
 
 - Coding-agent workflow: inspect, plan, edit, test, debug, report
-- Browser-local chat history and recent coding-agent planning history (up to 30 records); cross-device/server persistence is not enabled yet
+- Browser-local chat history (up to 100 messages) and server-side account-bound planning history (up to 100 runs when PostgreSQL is configured); detailed execution logs and cross-device chat synchronization are not enabled
 - Persistent projects and server-side agent execution history
 - Sandboxed command execution; never execute untrusted code in the API process
 - Explicit approval for destructive or externally visible actions
