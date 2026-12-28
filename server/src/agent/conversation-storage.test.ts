@@ -53,3 +53,34 @@ describe("parseConversation", () => {
     expect(parsed[0]?.content).toHaveLength(120_000);
   });
 });
+
+
+describe("parseAgentRuns", () => {
+  it("accepts bounded run records and drops malformed entries", async () => {
+    const { parseAgentRuns } = await import("../../../apps/web/src/conversation-storage.js");
+    const parsed = parseAgentRuns(JSON.stringify([
+      {
+        id: "run-1",
+        task: "Fix login validation",
+        owner: "octocat",
+        repository: "hello-world",
+        ref: "main",
+        status: "planned",
+        summary: "Updated validation plan",
+        createdAt: "2026-12-28T00:00:00.000Z",
+        updatedAt: "2026-12-28T00:01:00.000Z",
+      },
+      { id: "bad", status: "completed" },
+    ]));
+
+    expect(parsed).toHaveLength(1);
+    expect(parsed[0]?.status).toBe("planned");
+    expect(parsed[0]?.summary).toBe("Updated validation plan");
+  });
+
+  it("rejects malformed and oversized run history payloads", async () => {
+    const { parseAgentRuns } = await import("../../../apps/web/src/conversation-storage.js");
+    expect(parseAgentRuns("{broken")).toEqual([]);
+    expect(parseAgentRuns("x".repeat(250_001))).toEqual([]);
+  });
+});
