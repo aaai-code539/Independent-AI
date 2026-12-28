@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import "./RepositoryWorkspace.css";
 
 type RepositoryFile = {
@@ -17,6 +17,12 @@ type ChangeProposal = {
   summary: string;
   changes: ProposedChange[];
   verification: string[];
+};
+
+type GitHubSessionStatus = {
+  configured: boolean;
+  connected: boolean;
+  login?: string;
 };
 
 type RepositoryWorkspaceProps = {
@@ -116,6 +122,39 @@ export default function RepositoryWorkspace({
   const [repositoryError, setRepositoryError] = useState("");
   const [proposalError, setProposalError] = useState("");
   const [proposal, setProposal] = useState<ChangeProposal | null>(null);
+  const [githubSession, setGitHubSession] = useState<GitHubSessionStatus>({ configured: false, connected: false });
+  const [isApplying, setIsApplying] = useState(false);
+  const [applyError, setApplyError] = useState("");
+  const [pullRequestUrl, setPullRequestUrl] = useState("");
+
+
+  useEffect(() => {
+    const controller = new AbortController();
+
+    async function loadGitHubSession(): Promise<void> {
+      try {
+        const response = await fetch(`${apiBase}/api/agent/github/session`, {
+          credentials: "include",
+          signal: controller.signal,
+        });
+        if (!response.ok) return;
+
+        const body: unknown = await response.json();
+        if (isRecord(body) && typeof body.configured === "boolean" && typeof body.connected === "boolean") {
+          setGitHubSession({
+            configured: body.configured,
+            connected: body.connected,
+            login: typeof body.login === "string" ? body.login : undefined,
+          });
+        }
+      } catch (cause) {
+        if (cause instanceof Error && cause.name === "AbortError") return;
+      }
+    }
+
+    void loadGitHubSession();
+    return () => controller.abort();
+  }, [apiBase]);
 
   async function connectRepository(): Promise<void> {
     const normalizedOwner = owner.trim();
@@ -224,6 +263,76 @@ export default function RepositoryWorkspace({
     }
   }
 
+
+  async function applyProposal(): Promise<void> {
+    if (!proposal || proposal.changes.length === 0 || isApplying) return;
+
+    const missingSha = proposal.changes.some(
+      (change) => !change.originalSha || !/^[a-f0-9]{40}$/i.test(change.originalSha),
+    );
+    if (missingSha) {
+      setApplyError("원본 파일 SHA가 없어 변경사항을 안전하게 적용할 수 없어. 수정안을 새로 생성해 줘.");
+      return;
+    }
+
+    const confirmed = window.confirm(
+      "선택한 코드 변경사항을 새 GitHub 브랜치에 적용하고 Draft Pull Request를 만들까? 원본 브랜치에는 직접 반영되지 않아.",
+    );
+    if (!confirmed) return;
+
+    setIsApplying(true);
+    setApplyError("");
+    setPullRequestUrl("");
+
+    try {
+      const response = await fetch(`${apiBase}/api/agent/apply-changes`, {
+        method: "POST",
+        credentials: "include",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          owner: owner.trim(),
+          repo: repository.trim(),
+          baseRef: ref.trim(),
+          task: task.trim(),
+          summary: proposal.summary,
+          changes: proposal.changes.map((change) => ({
+            path: change.path,
+            originalSha: change.originalSha,
+            content: change.proposedContent,
+          })),
+        }),
+      });
+
+      if (!response.ok) {
+        throw new Error(await getApiError(response, `GitHub 적용 실패 (${response.status})`));
+      }
+
+      const body: unknown = await response.json();
+      if (!isRecord(body) || body.status !== "pull_request_created" || !isRecord(body.pullRequest) || typeof body.pullRequest.url !== "string") {
+        throw new Error("GitHub 응답에서 Pull Request 주소를 찾지 못했어.");
+      }
+
+      setPullRequestUrl(body.pullRequest.url);
+    } catch (cause) {
+      setApplyError(cause instanceof Error ? cause.message : "GitHub에 변경사항을 적용하지 못했어.");
+    } finally {
+      setIsApplying(false);
+    }
+  }
+
+  async function disconnectGitHub(): Promise<void> {
+    try {
+      const response = await fetch(`${apiBase}/api/agent/github/logout`, {
+        method: "POST",
+        credentials: "include",
+      });
+      if (!response.ok) throw new Error(await getApiError(response, "GitHub 연결 해제 실패"));
+      setGitHubSession((current) => ({ ...current, connected: false, login: undefined }));
+    } catch (cause) {
+      setApplyError(cause instanceof Error ? cause.message : "GitHub 연결을 해제하지 못했어.");
+    }
+  }
+
   return (
     <section className="repo-workspace">
       <button
@@ -242,6 +351,18 @@ export default function RepositoryWorkspace({
 
       {isOpen && (
         <div className="repo-panel">
+          <div className="github-auth-row">
+            {githubSession.connected ? (
+              <>
+                <span className="github-auth-connected">GitHub 연결됨 · @{githubSession.login}</span>
+                <button className="github-auth-button" type="button" onClick={() => void disconnectGitHub()}>연결 해제</button>
+              </>
+            ) : githubSession.configured ? (
+              <a className="github-auth-button" href={`${apiBase}/api/agent/github/oauth/start`}>GitHub 계정 연결</a>
+            ) : (
+              <span className="github-auth-hint">브랜치 적용 기능을 사용하려면 서버에 GitHub OAuth 설정이 필요해.</span>
+            )}
+          </div>
           <div className="repo-fields">
             <label>
               GitHub 사용자명
@@ -384,8 +505,22 @@ export default function RepositoryWorkspace({
                   </ul>
                 </div>
               )}
+              {applyError && <p className="repo-error">{applyError}</p>}
+              {pullRequestUrl && (
+                <p className="proposal-success">Draft PR 생성 완료 · <a href={pullRequestUrl} target="_blank" rel="noreferrer">GitHub에서 검토하기</a></p>
+              )}
+              {proposal.changes.length > 0 && (
+                <button
+                  className="repo-apply-button"
+                  type="button"
+                  onClick={() => void applyProposal()}
+                  disabled={isApplying || !githubSession.connected || Boolean(pullRequestUrl)}
+                >
+                  {isApplying ? "새 브랜치와 PR 생성 중…" : pullRequestUrl ? "Pull Request 생성 완료" : "검토 완료 · 새 브랜치에 적용"}
+                </button>
+              )}
               <p className="proposal-note">
-                아직 GitHub에는 아무것도 저장하지 않았어. 자동 테스트와 승인 후 적용 기능은 다음 단계야.
+                적용 전 원본 파일 SHA를 다시 확인해. 파일이 바뀌었다면 적용을 거부하고 새 수정안을 요청해. 변경은 Draft Pull Request로만 제출돼.
               </p>
             </div>
           )}
