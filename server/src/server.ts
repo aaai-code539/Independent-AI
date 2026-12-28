@@ -38,7 +38,7 @@ await registerAgentHistoryRoutes(app);
 
 const webRoot = resolve(
   fileURLToPath(new URL(".", import.meta.url)),
-  "../../apps/web/dist",
+  "../../apps/web/compiled",
 );
 
 await app.register(fastifyStatic, {
