@@ -71,4 +71,8 @@ describe("deriveVerificationState", () => {
       ),
     ).toBe("pending");
   });
+
+  it("keeps waiting while legacy status contexts exist after the grace period", () => {
+    expect(deriveVerificationState([], "pending", 1, true)).toBe("pending");
+  });
 });

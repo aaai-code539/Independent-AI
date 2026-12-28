@@ -88,6 +88,9 @@ export function deriveVerificationState(
   }
 
   if (combinedState === "success") return "success";
+  if (noChecksGracePeriodElapsed && checkRuns.length === 0 && statusCount === 0) {
+    return "no_checks";
+  }
   return "pending";
 }
 

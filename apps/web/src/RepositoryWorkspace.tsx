@@ -905,11 +905,11 @@ export default function RepositoryWorkspace({
                         </ul>
                       )}
                       {verificationChecks.length === 0 && verificationStatuses.length === 0 && (
-                        {verificationState === "no_checks" ? (
+                        verificationState === "no_checks" ? (
                           <p>이 PR에서 실행된 GitHub 검사가 없어. 저장소에 Actions 워크플로가 있는지 확인해 줘. 테스트를 실행한 것으로 간주하지 않아.</p>
                         ) : (
                           <p>아직 GitHub 검사 결과가 없어. 잠시 후 다시 확인해 줘.</p>
-                        )}
+                        )
                       )}
                     </div>
                   )}
