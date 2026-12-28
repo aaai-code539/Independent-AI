@@ -193,7 +193,7 @@ export default function App() {
       <aside className="desktop-sidebar">
         <div className="sidebar-main">
           <a className="brand" href="/" aria-label="Independent AI 홈">
-            <span className="brand-mark">I</span>
+            <span className="brand-mark" aria-hidden="true">&lt;/&gt;</span>
             <span>Independent AI</span>
           </a>
           <button className="new-chat-button" type="button" onClick={startNewChat}>
@@ -220,7 +220,7 @@ export default function App() {
       <div className="main-pane">
         <header className="workspace-header">
           <div className="workspace-heading">
-            <span className="mobile-brand">Independent AI</span>
+            <div className="mobile-brand"><span className="brand-mark" aria-hidden="true">&lt;/&gt;</span><span>Independent AI</span></div>
             <div className="workspace-title-row">
               <h1>{conversationTitle}</h1>
               <span className="mode-badge">{chatMode === "general" ? "일반 대화" : "UI 디자인 모드"}</span>
@@ -237,7 +237,7 @@ export default function App() {
             <RepositoryWorkspace apiBase={API_BASE} />
             {messages.length === 0 ? (
               <div className="welcome">
-                <div className="welcome-mark">I</div>
+                <div className="welcome-mark" aria-hidden="true">&lt;/&gt;</div>
                 <p className="eyebrow">INDEPENDENT INTELLIGENCE</p>
                 <h2>무엇을 함께 만들어 볼까?</h2>
                 <p className="welcome-copy">질문하고, 코드를 분석하고, 복잡한 작업을 단계별로 진행해 봐.</p>
@@ -255,7 +255,7 @@ export default function App() {
               <div className="message-list">
                 {messages.map((message) => (
                   <article className={"message " + message.role} key={message.id}>
-                    <div className="message-avatar" aria-hidden="true">{message.role === "user" ? "Y" : "I"}</div>
+                    <div className="message-avatar" aria-hidden="true">{message.role === "user" ? "Y" : "</>"}</div>
                     <div className="message-body">
                       <div className="message-role">{message.role === "user" ? "나" : "Independent AI"}</div>
                       <div className="message-content">
