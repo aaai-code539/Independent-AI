@@ -36,7 +36,7 @@ export function validateRepositoryPath(value: string): string {
 }
 
 function createHeaders(): HeadersInit {
-  const headers: HeadersInit = {
+  const headers: Record<string, string> = {
     accept: "application/vnd.github+json",
     "x-github-api-version": "2022-11-28",
   };
