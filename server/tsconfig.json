@@ -8,7 +8,7 @@
     "exactOptionalPropertyTypes": true,
     "esModuleInterop": true,
     "skipLibCheck": true,
-    "outDir": "dist",
+    "outDir": "compiled",
     "rootDir": "src"
   },
   "include": [
