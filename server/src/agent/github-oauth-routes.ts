@@ -246,7 +246,7 @@ export async function registerGitHubOAuthRoutes(app: FastifyInstance): Promise<v
       return reply.send({ configured: false, connected: false });
     }
 
-    const session = await getGitHubSession(request);
+    const session = await getGitHubSessionForRequest(request);
     return reply.send({
       configured: true,
       connected: Boolean(session),
