@@ -1,5 +1,3 @@
-import { env } from "../config/env.js";
-
 const GITHUB_API = "https://api.github.com";
 const MAX_TREE_ITEMS = 5000;
 const MAX_FILE_BYTES = 200_000;
@@ -36,16 +34,10 @@ export function validateRepositoryPath(value: string): string {
 }
 
 function createHeaders(): HeadersInit {
-  const headers: Record<string, string> = {
+  return {
     accept: "application/vnd.github+json",
     "x-github-api-version": "2022-11-28",
   };
-
-  if (env.GITHUB_TOKEN) {
-    headers.authorization = `Bearer ${env.GITHUB_TOKEN}`;
-  }
-
-  return headers;
 }
 
 async function githubGet(url: string): Promise<unknown> {
