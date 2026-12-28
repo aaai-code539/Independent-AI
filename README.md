@@ -46,7 +46,7 @@ The Vite development server proxies `/api` requests to the API at
 - `POST /api/chat` — streamed chat completion (SSE)
 - `GET /api/agent/repository/:owner/:repo/tree?ref=main` — list files in a public GitHub repository
 - `GET /api/agent/repository/:owner/:repo/file?path=src/index.ts&ref=main` — read one public repository file
-- `POST /api/agent/plan` — create a coding plan; optionally pass a `repository` object with `owner`, `repo`, and `ref` so the planner inspects the repository first
+- `POST /api/agent/plan` — create a coding plan; optionally pass a `repository` object with `owner`, `repo`, and `ref` so the planner inspects the repository first. The web workspace uses the returned file suggestions to select up to five matching files automatically
 - `POST /api/agent/propose-changes` — generate a review-only change proposal for 1–5 selected files in a public GitHub repository
 - `GET /api/agent/github/oauth/start` — begin per-user GitHub OAuth
 - `GET /api/agent/github/session` — check GitHub connection status
