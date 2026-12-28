@@ -172,6 +172,43 @@
 }
 .proposal-success a { color: #d3e9d8; text-decoration: underline; }
 
+
+.repo-checks-button {
+  width: 100%;
+  min-height: 38px;
+  margin-top: 10px;
+  border: 1px solid #ffffff20;
+  border-radius: 8px;
+  background: #262832;
+  color: #e1e2e8;
+  font-size: 10px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.repo-checks-button:disabled { opacity: .45; cursor: default; }
+.verification-result {
+  margin-top: 10px;
+  padding: 11px;
+  border: 1px solid #ffffff16;
+  border-radius: 9px;
+  background: #101116aa;
+  color: #c8c9d1;
+  font-size: 10px;
+  line-height: 1.6;
+}
+.verification-result strong { color: #e3e3e8; }
+.verification-result ul { margin: 7px 0 0; padding: 0; list-style: none; }
+.verification-result li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 0;
+  border-top: 1px solid #ffffff0c;
+}
+.verification-result li a { color: #c5c8db; text-decoration: underline; white-space: nowrap; }
+.verification-result p { margin: 7px 0 0; color: #999ba6; }
+
 @media (max-width: 600px) {
   .repo-fields { grid-template-columns: 1fr 1fr; }
   .repo-fields label:nth-child(3) { grid-column: 1 / 2; }
