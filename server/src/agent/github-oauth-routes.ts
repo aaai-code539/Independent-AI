@@ -1,5 +1,5 @@
 import { createCipheriv, createDecipheriv, createHash, randomBytes, timingSafeEqual } from "node:crypto";
-import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
+import type { FastifyInstance, FastifyRequest } from "fastify";
 import { z } from "zod";
 import { env } from "../config/env.js";
 
@@ -40,8 +40,8 @@ function cookieValue(request: FastifyRequest, name: string): string | undefined 
   return undefined;
 }
 
-function cookieOptions(maxAge: number): string {
-  return `Path=/api/agent/github; HttpOnly; Secure; SameSite=Lax; Max-Age=${maxAge}`;
+function cookieOptions(maxAge: number, path = "/api/agent"): string {
+  return `Path=${path}; HttpOnly; Secure; SameSite=Lax; Max-Age=${maxAge}`;
 }
 
 function sessionKey(): Buffer {
@@ -146,7 +146,7 @@ export async function registerGitHubOAuthRoutes(app: FastifyInstance): Promise<v
 
     reply.header(
       "set-cookie",
-      `${STATE_COOKIE}=${state}; ${cookieOptions(STATE_TTL_SECONDS)}`,
+      `${STATE_COOKIE}=${state}; ${cookieOptions(STATE_TTL_SECONDS, "/api/agent/github")}`,
     );
     return reply.redirect(authorizeUrl.toString());
   });
@@ -164,7 +164,7 @@ export async function registerGitHubOAuthRoutes(app: FastifyInstance): Promise<v
       !expectedState ||
       !safeEqual(parsed.data.state, expectedState)
     ) {
-      reply.header("set-cookie", `${STATE_COOKIE}=; ${cookieOptions(0)}`);
+      reply.header("set-cookie", `${STATE_COOKIE}=; ${cookieOptions(0, "/api/agent/github")}`);
       return reply.code(400).send({
         error: "GITHUB_OAUTH_STATE_INVALID",
         message: "GitHub authorization could not be verified. Please try again.",
@@ -232,12 +232,12 @@ export async function registerGitHubOAuthRoutes(app: FastifyInstance): Promise<v
 
       reply.header("set-cookie", [
         `${SESSION_COOKIE}=${encryptSession(session)}; ${cookieOptions(SESSION_TTL_SECONDS)}`,
-        `${STATE_COOKIE}=; ${cookieOptions(0)}`,
+        `${STATE_COOKIE}=; ${cookieOptions(0, "/api/agent/github")}`,
       ]);
       return reply.redirect(new URL("/?github=connected", env.APP_BASE_URL).toString());
     } catch (error) {
       request.log.error({ err: error }, "GitHub OAuth callback failed");
-      reply.header("set-cookie", `${STATE_COOKIE}=; ${cookieOptions(0)}`);
+      reply.header("set-cookie", `${STATE_COOKIE}=; ${cookieOptions(0, "/api/agent/github")}`);
       return reply.redirect(new URL("/?github=error", env.APP_BASE_URL).toString());
     }
   });
@@ -264,7 +264,7 @@ export async function registerGitHubOAuthRoutes(app: FastifyInstance): Promise<v
       });
     }
 
-    reply.header("set-cookie", `${SESSION_COOKIE}=; ${cookieOptions(0)}`);
+    reply.header("set-cookie", `${SESSION_COOKIE}=; ${cookieOptions(0, "/api/agent/github")}`);
     return reply.send({ connected: false });
   });
 }
