@@ -123,6 +123,55 @@
 .proposal-empty, .proposal-note { color: #999ba6; font-size: 10px; line-height: 1.6; }
 .proposal-note { margin: 14px 0 0; padding-top: 10px; border-top: 1px solid #ffffff12; }
 
+
+.github-auth-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px 0 2px;
+  border-bottom: 1px solid #ffffff10;
+}
+.github-auth-connected, .github-auth-hint {
+  color: #aeb0ba;
+  font-size: 10px;
+  line-height: 1.5;
+}
+.github-auth-connected { color: #a8d7b4; }
+.github-auth-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 32px;
+  padding: 0 11px;
+  border: 1px solid #ffffff24;
+  border-radius: 8px;
+  background: #242630;
+  color: #e2e2e8;
+  text-decoration: none;
+  font-size: 10px;
+  cursor: pointer;
+}
+.repo-apply-button {
+  width: 100%;
+  min-height: 43px;
+  margin-top: 12px;
+  border: 1px solid #ffffff24;
+  border-radius: 9px;
+  background: #d9e7dc;
+  color: #18251c;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.repo-apply-button:disabled { opacity: .45; cursor: default; }
+.proposal-success {
+  color: #a8d7b4;
+  font-size: 11px;
+  line-height: 1.6;
+}
+.proposal-success a { color: #d3e9d8; text-decoration: underline; }
+
 @media (max-width: 600px) {
   .repo-fields { grid-template-columns: 1fr 1fr; }
   .repo-fields label:nth-child(3) { grid-column: 1 / 2; }
