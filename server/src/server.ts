@@ -2,6 +2,7 @@ import Fastify from "fastify";
 import { env } from "./config/env.js";
 import { registerChatRoutes } from "./chat/routes.js";
 import { registerAgentRoutes } from "./agent/routes.js";
+import { registerRepositoryRoutes } from "./agent/repository-routes.js";
 
 const app = Fastify({
   logger: true,
@@ -15,6 +16,7 @@ app.get("/health", async () => ({
 
 await registerChatRoutes(app);
 await registerAgentRoutes(app);
+await registerRepositoryRoutes(app);
 
 try {
   await app.listen({ port: env.PORT, host: env.HOST });
