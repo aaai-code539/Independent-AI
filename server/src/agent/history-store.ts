@@ -63,6 +63,8 @@ function getPool(): Pool | null {
       max: env.DATABASE_POOL_MAX,
       connectionTimeoutMillis: 5000,
       idleTimeoutMillis: 30000,
+      statement_timeout: 8000,
+      query_timeout: 10000,
     });
   }
 
@@ -159,7 +161,7 @@ export async function appendAgentHistoryEvent(
   if (!database) throw new Error("Agent history database is not configured.");
 
   const serializedPayload = JSON.stringify(payload);
-  if (serializedPayload.length > 8000) {
+  if (!serializedPayload || serializedPayload.length > 8000) {
     throw new Error("Agent history event payload exceeds the size limit.");
   }
 
