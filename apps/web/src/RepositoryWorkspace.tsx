@@ -32,6 +32,13 @@ type VerificationCheck = {
   htmlUrl: string | null;
 };
 
+type CiDiagnosis = {
+  summary: string;
+  likelyCauses: string[];
+  nextActions: string[];
+  confidence: "low" | "medium" | "high";
+};
+
 type AgentPlan = {
   summary: string;
   assumptions: string[];
@@ -197,6 +204,9 @@ export default function RepositoryWorkspace({
   const [verificationChecks, setVerificationChecks] = useState<VerificationCheck[]>([]);
   const [isLoadingChecks, setIsLoadingChecks] = useState(false);
   const [verificationError, setVerificationError] = useState("");
+  const [ciDiagnosis, setCiDiagnosis] = useState<CiDiagnosis | null>(null);
+  const [isDiagnosing, setIsDiagnosing] = useState(false);
+  const [diagnosisError, setDiagnosisError] = useState("");
 
 
   useEffect(() => {
@@ -474,6 +484,8 @@ export default function RepositoryWorkspace({
 
     setIsLoadingChecks(true);
     setVerificationError("");
+    setCiDiagnosis(null);
+    setDiagnosisError("");
 
     try {
       const response = await fetch(
@@ -508,6 +520,59 @@ export default function RepositoryWorkspace({
       setVerificationError(cause instanceof Error ? cause.message : "검증 상태를 불러오지 못했어.");
     } finally {
       setIsLoadingChecks(false);
+    }
+  }
+
+
+  async function diagnoseFailedChecks(): Promise<void> {
+    if (!pullRequestNumber || verificationState !== "failure" || isDiagnosing) return;
+
+    setIsDiagnosing(true);
+    setDiagnosisError("");
+    setCiDiagnosis(null);
+
+    try {
+      const response = await fetch(
+        `${apiBase}/api/agent/github/repository/${encodeURIComponent(owner.trim())}/${encodeURIComponent(repository.trim())}/pulls/${pullRequestNumber}/diagnose`,
+        {
+          method: "POST",
+          credentials: "include",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({}),
+        },
+      );
+
+      if (!response.ok) {
+        throw new Error(await getApiError(response, `실패 원인 분석 실패 (${response.status})`));
+      }
+
+      const body: unknown = await response.json();
+      if (!isRecord(body) || !isRecord(body.diagnosis)) {
+        throw new Error("AI 진단 응답 형식이 올바르지 않아.");
+      }
+
+      const value = body.diagnosis;
+      if (
+        typeof value.summary !== "string" ||
+        !Array.isArray(value.likelyCauses) ||
+        !value.likelyCauses.every((item) => typeof item === "string") ||
+        !Array.isArray(value.nextActions) ||
+        !value.nextActions.every((item) => typeof item === "string") ||
+        !["low", "medium", "high"].includes(String(value.confidence))
+      ) {
+        throw new Error("AI 진단 결과가 검증 형식과 일치하지 않아.");
+      }
+
+      setCiDiagnosis({
+        summary: value.summary,
+        likelyCauses: value.likelyCauses,
+        nextActions: value.nextActions,
+        confidence: value.confidence as CiDiagnosis["confidence"],
+      });
+    } catch (cause) {
+      setDiagnosisError(cause instanceof Error ? cause.message : "실패 원인을 분석하지 못했어.");
+    } finally {
+      setIsDiagnosing(false);
     }
   }
 
@@ -759,6 +824,37 @@ export default function RepositoryWorkspace({
                         <p>아직 GitHub Actions 검사 결과가 없어. 잠시 후 다시 확인해 줘.</p>
                       )}
                     </div>
+                  )}
+                  {verificationState === "failure" && (
+                    <>
+                      <button
+                        className="repo-diagnose-button"
+                        type="button"
+                        onClick={() => void diagnoseFailedChecks()}
+                        disabled={isDiagnosing}
+                      >
+                        {isDiagnosing ? "AI가 실패 원인을 분석 중…" : "AI가 실패 원인 분석"}
+                      </button>
+                      {diagnosisError && <p className="repo-error">{diagnosisError}</p>}
+                      {ciDiagnosis && (
+                        <div className="ci-diagnosis">
+                          <strong>AI 분석 · 신뢰도 {ciDiagnosis.confidence}</strong>
+                          <p>{ciDiagnosis.summary}</p>
+                          {ciDiagnosis.likelyCauses.length > 0 && (
+                            <>
+                              <b>가능한 원인</b>
+                              <ul>{ciDiagnosis.likelyCauses.map((item, index) => <li key={index}>{item}</li>)}</ul>
+                            </>
+                          )}
+                          {ciDiagnosis.nextActions.length > 0 && (
+                            <>
+                              <b>다음 조치</b>
+                              <ol>{ciDiagnosis.nextActions.map((item, index) => <li key={index}>{item}</li>)}</ol>
+                            </>
+                          )}
+                        </div>
+                      )}
+                    </>
                   )}
                 </>
               )}
