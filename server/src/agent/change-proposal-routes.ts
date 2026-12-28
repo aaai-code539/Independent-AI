@@ -24,7 +24,7 @@ const modelResponseSchema = z.object({
     path: z.string().min(1).max(500),
     content: z.string().max(30000),
     reason: z.string().min(1).max(1000),
-  }).strict()).min(1).max(5),
+  }).strict()).max(5),
   verification: z.array(z.string().min(1).max(500)).max(8),
 }).strict();
 
