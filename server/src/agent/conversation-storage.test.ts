@@ -41,17 +41,19 @@ describe("parseConversation", () => {
   });
 
   it("enforces the total character budget without corrupting JSON", () => {
-    const input: ConversationMessage[] = [
-      { id: "old", role: "user", content: "a".repeat(120_000) },
-      { id: "new", role: "assistant", content: "b".repeat(120_000) },
-    ];
+    const input: ConversationMessage[] = Array.from({ length: 5 }, (_, index) => ({
+      id: String(index),
+      role: index % 2 === 0 ? "user" as const : "assistant" as const,
+      content: String(index).repeat(45_000),
+    }));
 
     const serialized = serializeConversation(input);
     const parsed = parseConversation(serialized);
 
-    expect(parsed).toHaveLength(1);
-    expect(parsed[0]?.id).toBe("new");
-    expect(parsed[0]?.content).toHaveLength(120_000);
+    expect(parsed).toHaveLength(4);
+    expect(parsed[0]?.id).toBe("1");
+    expect(parsed.at(-1)?.id).toBe("4");
+    expect(parsed.reduce((total, message) => total + message.content.length, 0)).toBe(180_000);
   });
 });
 
