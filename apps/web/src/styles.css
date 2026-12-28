@@ -1,14 +1,8 @@
-@import url("https://fonts.googleapis.com/css2?family=Commissioner:wght@400;500;600&family=DM+Sans:wght@400;500;600;700&family=Noto+Sans+KR:wght@400;500;600;700&family=Red+Hat+Display:wght@500;600&family=Source+Code+Pro:wght@400;500&display=swap");
+@import url("https://fonts.googleapis.com/css2?family=Commissioner:wght@400;500;600&family=Noto+Sans+KR:wght@400;500;600;700&family=Red+Hat+Display:wght@500;600&family=Source+Code+Pro:wght@400;500&display=swap");
 
-@font-face {
-  font-family: "Cafe24AnemoneAir";
-  src: url("https://cdn.jsdelivr.net/gh/projectnoonnu/noonfonts_2202@1.0/Cafe24Ohsquareair.woff") format("woff");
-  font-weight: 400;
-  font-display: swap;
-}
 
 :root {
-  font-family: "Cafe24AnemoneAir", "DM Sans", "Noto Sans KR", sans-serif;
+  font-family: "Commissioner", "Noto Sans KR", sans-serif;
   color: #f2f2f3;
   background: #090a08;
   font-synthesis: none;
@@ -213,7 +207,7 @@ button, textarea, input { font: inherit; }
 .sidebar-main { display: flex; flex-direction: column; gap: 25px; }
 .brand { gap: 10px; padding: 0 5px; color: #f1f0e9; font-family: "Red Hat Display", sans-serif; font-size: 15px; font-weight: 600; }
 .brand-mark, .welcome-mark { background: #2f3219; color: #e2e6c0; border: 1px solid #3a3d33; box-shadow: none; }
-.brand-mark { width: 29px; height: 29px; border-radius: 8px; }
+.brand-mark { width: 29px; height: 29px; border-radius: 8px; font-family: "Source Code Pro", monospace; font-size: 12px; letter-spacing: -1.5px; }
 .new-chat-button {
   min-height: 42px;
   display: flex;
@@ -301,7 +295,7 @@ button, textarea, input { font: inherit; }
 .repo-apply-button { border-color: #779a66; background: #779a66; color: #090a08; }
 
 .welcome { min-height: min(62vh, 600px); }
-.welcome-mark { width: 54px; height: 54px; border-radius: 15px; color: #e2e6c0; font-size: 26px; }
+.welcome-mark { width: 54px; height: 54px; border-radius: 15px; color: #e2e6c0; font-family: "Source Code Pro", monospace; font-size: 19px; letter-spacing: -2px; }
 .eyebrow { color: #92938a; font-family: "Source Code Pro", monospace; letter-spacing: 1.8px; }
 .welcome h2 { margin: 0; color: #f1f0e9; font-family: "Red Hat Display", "Commissioner", sans-serif; font-size: clamp(25px, 4vw, 34px); font-weight: 600; letter-spacing: -.7px; }
 .welcome-copy { color: #92938a; font-size: 13px; }
@@ -324,7 +318,7 @@ button, textarea, input { font: inherit; }
   font-size: 10px;
   font-weight: 500;
 }
-.message.assistant .message-avatar { border-color: #3a3d33; background: #2f3219; color: #e2e6c0; font-size: 15px; }
+.message.assistant .message-avatar { border-color: #3a3d33; background: #2f3219; color: #e2e6c0; font-family: "Source Code Pro", monospace; font-size: 11px; letter-spacing: -1px; }
 .message-body { min-width: 0; flex: 1 1 auto; }
 .message-role { margin: 2px 0 9px; color: #a3a18a; font-size: 11px; font-weight: 500; }
 .message.assistant .message-role { color: #f1f0e9; }
@@ -394,7 +388,7 @@ button, textarea, input { font: inherit; }
   .app-shell { height: 100dvh; min-height: 0; }
   .workspace-header { min-height: 58px; flex-basis: 58px; padding: 8px 16px; }
   .workspace-heading { gap: 2px; }
-  .mobile-brand { display: block; color: #92938a; font-family: "Red Hat Display", sans-serif; font-size: 10px; font-weight: 600; }
+  .mobile-brand { display: flex; align-items: center; gap: 8px; color: #92938a; font-family: "Red Hat Display", sans-serif; font-size: 10px; font-weight: 600; }
   .workspace-title-row h1 { max-width: min(52vw, 240px); font-size: 13px; }
   .mode-badge { padding: 3px 7px; font-size: 8px; }
   .active-model { display: none; }
