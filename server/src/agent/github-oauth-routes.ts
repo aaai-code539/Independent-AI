@@ -95,7 +95,15 @@ function decryptSession(value: string): GitHubSession | null {
     const result = schema.safeParse(parsed);
     if (!result.success || result.data.expiresAt <= Date.now()) return null;
 
-    return { ...result.data, authMode: result.data.authMode ?? "oauth_app" };
+    return {
+      token: result.data.token,
+      login: result.data.login,
+      expiresAt: result.data.expiresAt,
+      authMode: result.data.authMode ?? "oauth_app",
+      ...(result.data.githubUserId !== undefined
+        ? { githubUserId: result.data.githubUserId }
+        : {}),
+    };
   } catch {
     return null;
   }
