@@ -4,8 +4,8 @@ services:
     runtime: node
     plan: free
     region: singapore
-    buildCommand: npm install && npm run build
-    startCommand: npm run db:migrate --workspace @independent-ai/server && npm run start --workspace @independent-ai/server
+    buildCommand: npm install --include=dev && npm run build
+    startCommand: node server/dist/db/migrate.js && npm run start --workspace @independent-ai/server
     healthCheckPath: /health
     envVars:
       - key: NODE_ENV
