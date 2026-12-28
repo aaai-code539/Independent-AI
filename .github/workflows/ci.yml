@@ -23,5 +23,7 @@ jobs:
         run: npm install
       - name: Typecheck workspaces
         run: npm run typecheck
+      - name: Run server unit tests
+        run: npm run test --workspace @independent-ai/server
       - name: Build web client
         run: npm run build --workspace @independent-ai/web
