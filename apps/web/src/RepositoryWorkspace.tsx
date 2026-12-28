@@ -206,7 +206,7 @@ export default function RepositoryWorkspace({
   const [applyError, setApplyError] = useState("");
   const [pullRequestUrl, setPullRequestUrl] = useState("");
   const [pullRequestNumber, setPullRequestNumber] = useState<number | null>(null);
-  const [verificationState, setVerificationState] = useState<"pending" | "success" | "failure" | null>(null);
+  const [verificationState, setVerificationState] = useState<"pending" | "success" | "failure" | "no_checks" | null>(null);
   const [verificationChecks, setVerificationChecks] = useState<VerificationCheck[]>([]);
   const [verificationStatuses, setVerificationStatuses] = useState<VerificationStatus[]>([]);
   const [hasLoadedChecks, setHasLoadedChecks] = useState(false);
@@ -555,7 +555,7 @@ export default function RepositoryWorkspace({
       }
 
       const body: unknown = await response.json();
-      if (!isRecord(body) || !["pending", "success", "failure"].includes(String(body.state)) || !Array.isArray(body.checkRuns)) {
+      if (!isRecord(body) || !["pending", "success", "failure", "no_checks"].includes(String(body.state)) || !Array.isArray(body.checkRuns)) {
         throw new Error("GitHub 검증 응답 형식이 올바르지 않아.");
       }
 
@@ -584,7 +584,7 @@ export default function RepositoryWorkspace({
           })
         : [];
 
-      setVerificationState(body.state as "pending" | "success" | "failure");
+      setVerificationState(body.state as "pending" | "success" | "failure" | "no_checks");
       setVerificationChecks(checks);
       setVerificationStatuses(statuses);
       setHasLoadedChecks(true);
@@ -882,7 +882,7 @@ export default function RepositoryWorkspace({
                   {verificationState && (
                     <div className="verification-result" aria-live="polite">
                       <strong>
-                        {verificationState === "success" ? "검증 통과" : verificationState === "failure" ? "검증 실패" : "검증 진행 중"}
+                        {verificationState === "success" ? "검증 통과" : verificationState === "failure" ? "검증 실패" : verificationState === "no_checks" ? "실행된 CI 검사 없음" : "검증 진행 중"}
                       </strong>
                       {verificationChecks.length > 0 && (
                         <ul>
@@ -905,7 +905,11 @@ export default function RepositoryWorkspace({
                         </ul>
                       )}
                       {verificationChecks.length === 0 && verificationStatuses.length === 0 && (
-                        <p>아직 GitHub 검사 결과가 없어. 잠시 후 다시 확인해 줘.</p>
+                        {verificationState === "no_checks" ? (
+                          <p>이 PR에서 실행된 GitHub 검사가 없어. 저장소에 Actions 워크플로가 있는지 확인해 줘. 테스트를 실행한 것으로 간주하지 않아.</p>
+                        ) : (
+                          <p>아직 GitHub 검사 결과가 없어. 잠시 후 다시 확인해 줘.</p>
+                        )}
                       )}
                     </div>
                   )}
