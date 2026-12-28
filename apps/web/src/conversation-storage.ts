@@ -158,6 +158,10 @@ export function parseAgentRuns(value: string | null): AgentRunRecord[] {
       if (typeof item.error === "string") {
         record.error = item.error.slice(0, 500);
       }
+      if (record.status === "planning") {
+        record.status = "failed";
+        record.error = "페이지가 닫히거나 새로고침되어 작업 결과를 확인하지 못했어.";
+      }
 
       return [record];
     });
