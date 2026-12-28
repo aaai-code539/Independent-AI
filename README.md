@@ -140,7 +140,8 @@ A dedicated on-demand runner for arbitrary commands is not enabled. In GitHub Ap
 ## Planned architecture
 
 - Coding-agent workflow: inspect, plan, edit, test, debug, report
-- Persistent conversations, projects, and agent execution history
+- Browser-local chat history and recent coding-agent planning history (up to 30 records); cross-device/server persistence is not enabled yet
+- Persistent projects and server-side agent execution history
 - Sandboxed command execution; never execute untrusted code in the API process
 - Explicit approval for destructive or externally visible actions
 
