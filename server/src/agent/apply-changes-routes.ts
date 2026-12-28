@@ -38,7 +38,7 @@ function apiUrl(owner: string, repo: string, path: string): string {
 async function githubRequest(
   token: string,
   url: string,
-  method: "GET" | "POST",
+  method: "GET" | "POST" | "DELETE",
   body?: unknown,
 ): Promise<unknown> {
   const init: RequestInit = {
@@ -64,6 +64,7 @@ async function githubRequest(
     throw error;
   }
 
+  if (response.status === 204) return null;
   return response.json();
 }
 
@@ -152,6 +153,8 @@ export async function registerApplyChangesRoutes(app: FastifyInstance): Promise<
         message: "The proposed changes exceed the 100,000-character limit.",
       });
     }
+
+    let createdBranchName: string | undefined;
 
     try {
       const encodedRef = baseRef.split("/").map(encodeURIComponent).join("/");
@@ -263,6 +266,7 @@ export async function registerApplyChangesRoutes(app: FastifyInstance): Promise<
           sha: newCommitSha,
         },
       );
+      createdBranchName = branchName;
 
       const pullRequest = await githubRequest(
         session.token,
@@ -295,6 +299,22 @@ export async function registerApplyChangesRoutes(app: FastifyInstance): Promise<
         },
       });
     } catch (error) {
+      if (createdBranchName) {
+        const encodedBranch = createdBranchName.split("/").map(encodeURIComponent).join("/");
+        try {
+          await githubRequest(
+            session.token,
+            apiUrl(input.owner, input.repo, `/git/refs/heads/${encodedBranch}`),
+            "DELETE",
+          );
+        } catch (cleanupError) {
+          request.log.error(
+            { err: cleanupError, branch: createdBranchName },
+            "Could not clean up branch after pull request creation failed",
+          );
+        }
+      }
+
       const status = isRecord(error) && typeof error.status === "number"
         ? error.status
         : undefined;
