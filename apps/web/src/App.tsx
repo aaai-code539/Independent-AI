@@ -84,39 +84,43 @@ export default function App() {
       let buffer = "";
       let answer = "";
 
+      const consumeLine = (line: string): void => {
+        if (!line.startsWith("data:")) return;
+        const data = line.slice(5).trim();
+        if (!data || data === "[DONE]") return;
+
+        let chunk: ProviderChunk;
+        try {
+          chunk = JSON.parse(data) as ProviderChunk;
+        } catch (cause) {
+          throw new Error("모델 응답 형식이 올바르지 않아.", { cause });
+        }
+
+        const delta = chunk.choices?.[0]?.delta?.content;
+        if (typeof delta === "string" && delta.length > 0) {
+          answer += delta;
+          setMessages((current) =>
+            current.map((item) =>
+              item.id === assistantMessage.id
+                ? { ...item, content: answer }
+                : item,
+            ),
+          );
+        }
+      };
+
       while (true) {
         const { value, done } = await reader.read();
         buffer += decoder.decode(value, { stream: !done });
 
         const lines = buffer.split("\n");
         buffer = lines.pop() ?? "";
+        for (const line of lines) consumeLine(line.replace(/\r$/, ""));
 
-        for (const line of lines) {
-          if (!line.startsWith("data:")) continue;
-          const data = line.slice(5).trim();
-          if (!data || data === "[DONE]") continue;
-
-          let chunk: ProviderChunk;
-          try {
-            chunk = JSON.parse(data) as ProviderChunk;
-          } catch (cause) {
-            throw new Error("모델 응답 형식이 올바르지 않아.", { cause });
-          }
-
-          const delta = chunk.choices?.[0]?.delta?.content;
-          if (typeof delta === "string" && delta.length > 0) {
-            answer += delta;
-            setMessages((current) =>
-              current.map((item) =>
-                item.id === assistantMessage.id
-                  ? { ...item, content: answer }
-                  : item,
-              ),
-            );
-          }
+        if (done) {
+          if (buffer) consumeLine(buffer.replace(/\r$/, ""));
+          break;
         }
-
-        if (done) break;
       }
 
       if (!answer) {
@@ -137,14 +141,13 @@ export default function App() {
         current.filter((item) => item.id !== assistantMessage.id),
       );
     } finally {
-      abortRef.current = null;
+      if (abortRef.current === controller) abortRef.current = null;
       setIsSending(false);
     }
   }
 
   function stopGeneration() {
     abortRef.current?.abort();
-    setIsSending(false);
   }
 
   return (
