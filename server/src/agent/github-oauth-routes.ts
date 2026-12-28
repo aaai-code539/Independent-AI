@@ -15,6 +15,7 @@ type GitHubSession = {
   login: string;
   expiresAt: number;
   authMode: GitHubAuthMode;
+  githubUserId?: number;
 };
 
 const callbackQuerySchema = z.object({
@@ -88,6 +89,7 @@ function decryptSession(value: string): GitHubSession | null {
       login: z.string().min(1).max(100),
       expiresAt: z.number().int(),
       authMode: z.enum(["oauth_app", "github_app"]).optional(),
+      githubUserId: z.number().int().positive().optional(),
     }).strict();
 
     const result = schema.safeParse(parsed);
@@ -231,7 +233,10 @@ export async function registerGitHubOAuthRoutes(app: FastifyInstance): Promise<v
       }
 
       const userBody: unknown = await userResponse.json();
-      const userSchema = z.object({ login: z.string().min(1).max(100) });
+      const userSchema = z.object({
+        id: z.number().int().positive(),
+        login: z.string().min(1).max(100),
+      });
       const userParsed = userSchema.safeParse(userBody);
 
       if (!userParsed.success) {
@@ -241,6 +246,7 @@ export async function registerGitHubOAuthRoutes(app: FastifyInstance): Promise<v
       const session: GitHubSession = {
         token: tokenParsed.data.access_token,
         login: userParsed.data.login,
+        githubUserId: userParsed.data.id,
         expiresAt: Date.now() + Math.min(
           tokenParsed.data.expires_in ? tokenParsed.data.expires_in * 1000 : SESSION_TTL_SECONDS * 1000,
           SESSION_TTL_SECONDS * 1000,
@@ -270,6 +276,7 @@ export async function registerGitHubOAuthRoutes(app: FastifyInstance): Promise<v
       configured: true,
       connected: Boolean(session),
       login: session?.login,
+      historyIdentityReady: typeof session?.githubUserId === "number",
       expiresAt: session?.expiresAt,
       authMode: session?.authMode ?? env.GITHUB_AUTH_MODE,
       workflowDispatchEnabled: env.GITHUB_AUTH_MODE === "github_app" && Boolean(session),
