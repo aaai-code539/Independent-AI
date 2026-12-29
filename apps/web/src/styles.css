@@ -1,4 +1,4 @@
-@import url("https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Noto+Sans+KR:wght@400;500;600;700&display=swap");
+@import url("https://fonts.googleapis.com/css2?family=Commissioner:wght@400;500;600&family=DM+Sans:wght@400;500;600;700&family=Noto+Sans+KR:wght@400;500;600;700&family=Red+Hat+Display:wght@500;600&family=Source+Code+Pro:wght@400;500&display=swap");
 
 @font-face {
   font-family: "Cafe24AnemoneAir";
@@ -6,7 +6,6 @@
   font-weight: 400;
   font-display: swap;
 }
-
 
 :root {
   font-family: "Cafe24AnemoneAir", "DM Sans", "Noto Sans KR", sans-serif;
@@ -174,7 +173,7 @@ h1 { margin: 0; font-size: clamp(25px, 5vw, 36px); letter-spacing: -1.5px; font-
 
 /* Independent AI — Stitch workspace layout */
 :root {
-  font-family: "Cafe24AnemoneAir", "DM Sans", "Noto Sans KR", sans-serif;
+  font-family: "Commissioner", "Noto Sans KR", sans-serif;
   color: #f1f0e9;
   background: #090a08;
 }
@@ -209,9 +208,9 @@ button, textarea, input { font: inherit; }
 }
 
 .sidebar-main { display: flex; flex-direction: column; gap: 25px; }
-.brand { gap: 10px; padding: 0 5px; color: #f1f0e9; font-family: "Cafe24AnemoneAir", "DM Sans", "Noto Sans KR", sans-serif; font-size: 15px; font-weight: 600; }
+.brand { gap: 10px; padding: 0 5px; color: #f1f0e9; font-family: "Red Hat Display", sans-serif; font-size: 15px; font-weight: 600; }
 .brand-mark, .welcome-mark { background: #2f3219; color: #e2e6c0; border: 1px solid #3a3d33; box-shadow: none; }
-.brand-mark { width: 29px; height: 29px; border-radius: 8px; font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 12px; letter-spacing: -1.5px; }
+.brand-mark { width: 29px; height: 29px; border-radius: 8px; }
 .new-chat-button {
   min-height: 42px;
   display: flex;
@@ -247,7 +246,7 @@ button, textarea, input { font: inherit; }
 .sidebar-nav-item > span { width: 17px; color: #a3a18a; text-align: center; font-size: 15px; }
 .sidebar-nav-item:hover, .sidebar-nav-item.active { border-color: #292b24; background: #191b16; color: #f1f0e9; }
 .sidebar-footer { display: grid; gap: 10px; padding-top: 13px; border-top: 1px solid #292b24; }
-.sidebar-repo { min-width: 0; display: flex; align-items: center; gap: 8px; padding: 9px; border: 1px solid #292b24; border-radius: 8px; background: #191b16; color: #d8d8cc; font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 10px; }
+.sidebar-repo { min-width: 0; display: flex; align-items: center; gap: 8px; padding: 9px; border: 1px solid #292b24; border-radius: 8px; background: #191b16; color: #d8d8cc; font-family: "Source Code Pro", monospace; font-size: 10px; }
 .sidebar-repo > span:nth-child(2) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .repo-dot { width: 6px; height: 6px; flex: 0 0 6px; border-radius: 50%; background: #779a66; }
 .repo-branch { margin-left: auto; color: #a3a18a; }
@@ -268,7 +267,7 @@ button, textarea, input { font: inherit; }
 }
 .workspace-heading { min-width: 0; display: grid; gap: 3px; }
 .workspace-title-row { min-width: 0; display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
-.workspace-title-row h1 { overflow: hidden; margin: 0; color: #f1f0e9; font-family: "Cafe24AnemoneAir", "DM Sans", "Noto Sans KR", sans-serif; font-size: 15px; font-weight: 600; letter-spacing: -.2px; text-overflow: ellipsis; white-space: nowrap; }
+.workspace-title-row h1 { overflow: hidden; margin: 0; color: #f1f0e9; font-family: "Red Hat Display", sans-serif; font-size: 15px; font-weight: 600; letter-spacing: -.2px; text-overflow: ellipsis; white-space: nowrap; }
 .active-model { display: flex; align-items: center; gap: 8px; flex: 0 0 auto; color: #92938a; font-size: 10px; }
 .active-model strong { max-width: 190px; overflow: hidden; color: #a3a18a; font-size: 11px; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
 .mobile-brand { display: none; }
@@ -298,9 +297,9 @@ button, textarea, input { font: inherit; }
 .repo-apply-button { border-color: #779a66; background: #779a66; color: #090a08; }
 
 .welcome { min-height: min(62vh, 600px); }
-.welcome-mark { width: 54px; height: 54px; border-radius: 15px; color: #e2e6c0; font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 19px; letter-spacing: -2px; }
-.eyebrow { color: #92938a; font-family: ui-monospace, SFMono-Regular, Consolas, monospace; letter-spacing: 1.8px; }
-.welcome h2 { margin: 0; color: #f1f0e9; font-family: "Cafe24AnemoneAir", "DM Sans", "Noto Sans KR", sans-serif; font-size: clamp(25px, 4vw, 34px); font-weight: 600; letter-spacing: -.7px; }
+.welcome-mark { width: 54px; height: 54px; border-radius: 15px; color: #e2e6c0; font-size: 26px; }
+.eyebrow { color: #92938a; font-family: "Source Code Pro", monospace; letter-spacing: 1.8px; }
+.welcome h2 { margin: 0; color: #f1f0e9; font-family: "Red Hat Display", "Commissioner", sans-serif; font-size: clamp(25px, 4vw, 34px); font-weight: 600; letter-spacing: -.7px; }
 .welcome-copy { color: #92938a; font-size: 13px; }
 .suggestions button { border-color: #292b24; border-radius: 10px; background: #11130f; color: #d0d0c5; }
 .suggestions button:hover { border-color: #777b5c; background: #191b16; }
@@ -317,11 +316,11 @@ button, textarea, input { font: inherit; }
   border-radius: 9px;
   background: transparent;
   color: #a3a18a;
-  font-family: "Cafe24AnemoneAir", "DM Sans", "Noto Sans KR", sans-serif;
+  font-family: "Commissioner", sans-serif;
   font-size: 10px;
   font-weight: 500;
 }
-.message.assistant .message-avatar { border-color: #3a3d33; background: #2f3219; color: #e2e6c0; font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 11px; letter-spacing: -1px; }
+.message.assistant .message-avatar { border-color: #3a3d33; background: #2f3219; color: #e2e6c0; font-size: 15px; }
 .message-body { min-width: 0; flex: 1 1 auto; }
 .message-role { margin: 2px 0 9px; color: #a3a18a; font-size: 11px; font-weight: 500; }
 .message.assistant .message-role { color: #f1f0e9; }
@@ -329,7 +328,7 @@ button, textarea, input { font: inherit; }
 .message.user .message-body { width: auto; max-width: min(86%, 700px); flex: 0 1 auto; }
 .message.user .message-content { display: inline-block; max-width: 100%; padding: 10px 14px; border: 1px solid #292b24; border-radius: 4px 15px 15px 15px; background: #191b16; color: #f1f0e9; }
 .message.assistant .message-content { padding-left: 16px; border-left: 1px solid #292b24; }
-.message-content code { padding: 2px 5px; border-radius: 4px; background: #22251e; color: #c8c6a8; font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: .92em; }
+.message-content code { padding: 2px 5px; border-radius: 4px; background: #22251e; color: #c8c6a8; font-family: "Source Code Pro", monospace; font-size: .92em; }
 .typing { color: #a3a18a; }
 .typing span { animation: pulse 1s infinite; }
 .typing span:nth-child(2) { animation-delay: .2s; }
@@ -388,7 +387,7 @@ button, textarea, input { font: inherit; }
   .app-shell { height: 100dvh; min-height: 0; }
   .workspace-header { min-height: 58px; flex-basis: 58px; padding: 8px 16px; }
   .workspace-heading { gap: 2px; }
-  .mobile-brand { display: flex; align-items: center; gap: 8px; color: #92938a; font-family: "Cafe24AnemoneAir", "DM Sans", "Noto Sans KR", sans-serif; font-size: 10px; font-weight: 600; }
+  .mobile-brand { display: block; color: #92938a; font-family: "Red Hat Display", sans-serif; font-size: 10px; font-weight: 600; }
   .workspace-title-row h1 { max-width: min(52vw, 240px); font-size: 13px; }
   .active-model { display: none; }
   .conversation { padding: 15px 16px 18px; }
@@ -412,78 +411,21 @@ button, textarea, input { font: inherit; }
   .disclaimer { font-size: 8px; line-height: 1.45; }
 }
 
-/* Mobile layout refinement — 2026-12-29 */
+
+/* Mobile refinements retained from the approved workspace baseline */
 @media (max-width: 600px) {
-  .welcome {
-    min-height: clamp(340px, 52dvh, 500px);
-    padding: 24px 0;
-  }
-
-  .welcome-copy {
-    max-width: 300px;
-    margin-bottom: 22px;
-  }
-
-  .suggestions {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    width: min(100%, 360px);
-    max-width: 360px;
-    gap: 8px;
-  }
-
-  .suggestions button {
-    min-width: 0;
-    min-height: 42px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    padding: 9px 8px;
-    line-height: 1.4;
-    text-align: center;
-    overflow-wrap: anywhere;
-  }
-
-  .conversation {
-    overscroll-behavior-y: contain;
-    scrollbar-width: thin;
-  }
+  .welcome { min-height: clamp(340px, 52dvh, 500px); padding: 24px 0; }
+  .welcome-copy { max-width: 300px; margin-bottom: 22px; }
+  .suggestions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); width: min(100%, 360px); max-width: 360px; gap: 8px; }
+  .suggestions button { min-width: 0; min-height: 42px; display: flex; align-items: center; justify-content: center; padding: 9px 8px; line-height: 1.4; text-align: center; overflow-wrap: anywhere; }
+  .conversation { overscroll-behavior-y: contain; scrollbar-width: thin; }
 }
-
 @media (max-width: 600px) and (max-height: 720px) {
-  .welcome {
-    min-height: 300px;
-    padding: 18px 0;
-  }
-
-  .welcome-mark {
-    width: 48px;
-    height: 48px;
-    border-radius: 13px;
-    font-size: 17px;
-  }
-
-  .eyebrow {
-    margin-top: 18px;
-    margin-bottom: 9px;
-  }
-
-  .welcome-copy {
-    margin-top: 9px;
-    margin-bottom: 16px;
-  }
-
-  .composer-wrap {
-    padding-top: 7px;
-  }
-
-  .disclaimer {
-    margin-top: 6px;
-  }
+  .welcome { min-height: 300px; padding: 18px 0; }
+  .welcome-mark { width: 48px; height: 48px; border-radius: 13px; font-size: 17px; }
+  .eyebrow { margin-top: 18px; margin-bottom: 9px; }
+  .welcome-copy { margin-top: 9px; margin-bottom: 16px; }
+  .composer-wrap { padding-top: 7px; }
+  .disclaimer { margin-top: 6px; }
 }
-
-:where(button, a, textarea, input):focus-visible {
-  outline: 2px solid #a3a18a;
-  outline-offset: 3px;
-}
-
+:where(button, a, textarea, input):focus-visible { outline: 2px solid #a3a18a; outline-offset: 3px; }
