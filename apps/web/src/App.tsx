@@ -7,327 +7,215 @@ type ProviderChunk = { choices?: Array<{ delta?: { content?: string } }> };
 type AvailableModel = { id: string; provider: string; active: boolean };
 
 const API_BASE = import.meta.env.VITE_API_BASE_URL ?? "";
-
-function createId(): string {
-  return String(Date.now()) + "-" + Math.random().toString(36).slice(2);
-}
+function createId(): string { return String(Date.now()) + "-" + Math.random().toString(36).slice(2); }
 
 export default function App() {
   const [messages, setMessages] = useState<Message[]>(loadConversation);
-  const [storageWarning, setStorageWarning] = useState(false);
   const [input, setInput] = useState("");
   const [isSending, setIsSending] = useState(false);
   const [error, setError] = useState("");
-  const [plusMenuOpen, setPlusMenuOpen] = useState(false);
+  const [storageWarning, setStorageWarning] = useState(false);
+  const [plusOpen, setPlusOpen] = useState(false);
+  const [modelOpen, setModelOpen] = useState(false);
+  const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [modelQuery, setModelQuery] = useState("");
   const [models, setModels] = useState<AvailableModel[]>([]);
   const [modelsLoading, setModelsLoading] = useState(false);
   const [modelsError, setModelsError] = useState("");
   const abortRef = useRef<AbortController | null>(null);
   const conversationRef = useRef<HTMLElement | null>(null);
   const bottomRef = useRef<HTMLDivElement | null>(null);
+  const composerRef = useRef<HTMLTextAreaElement | null>(null);
 
+  useEffect(() => { bottomRef.current?.scrollIntoView({ behavior: "smooth", block: "end" }); }, [messages]);
   useEffect(() => {
-    bottomRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
-  }, [messages]);
-
-  useEffect(() => {
-    const timeoutId = window.setTimeout(() => {
-      const saved = saveConversation(messages.filter((message) => message.content.length > 0));
-      setStorageWarning(!saved);
-    }, 300);
+    const timeoutId = window.setTimeout(() => setStorageWarning(!saveConversation(messages.filter((m) => m.content.length > 0))), 300);
     return () => window.clearTimeout(timeoutId);
   }, [messages]);
-
   useEffect(() => () => abortRef.current?.abort(), []);
 
-  async function loadAvailableModels(): Promise<void> {
+  async function loadModels(): Promise<void> {
     if (modelsLoading) return;
-    setModelsLoading(true);
-    setModelsError("");
+    setModelsLoading(true); setModelsError("");
     try {
       const response = await fetch(API_BASE + "/api/models");
       if (!response.ok) throw new Error("모델 목록 조회 실패 (" + response.status + ")");
       const body: unknown = await response.json();
-      if (typeof body !== "object" || body === null || !("models" in body) || !Array.isArray(body.models)) {
-        throw new Error("모델 목록 응답 형식이 올바르지 않아.");
-      }
-      const available = body.models.filter((item): item is AvailableModel =>
-        typeof item === "object" && item !== null &&
-        "id" in item && typeof item.id === "string" &&
-        "provider" in item && typeof item.provider === "string" &&
-        "active" in item && typeof item.active === "boolean"
-      );
-      setModels(available);
+      if (typeof body !== "object" || body === null || !("models" in body) || !Array.isArray(body.models)) throw new Error("모델 목록 응답 형식이 올바르지 않아.");
+      setModels(body.models.filter((item): item is AvailableModel => typeof item === "object" && item !== null && "id" in item && typeof item.id === "string" && "provider" in item && typeof item.provider === "string" && "active" in item && typeof item.active === "boolean"));
     } catch (cause) {
       setModelsError(cause instanceof Error ? cause.message : "모델 목록을 불러오지 못했어.");
-    } finally {
-      setModelsLoading(false);
-    }
+    } finally { setModelsLoading(false); }
   }
 
-  async function sendMessage(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const content = input.trim();
+  async function sendMessage(event?: FormEvent<HTMLFormElement>, override?: string): Promise<void> {
+    event?.preventDefault();
+    const content = (override ?? input).trim();
     if (!content || isSending) return;
-
     const userMessage: Message = { id: createId(), role: "user", content };
     const assistantMessage: Message = { id: createId(), role: "assistant", content: "" };
     const nextMessages = [...messages, userMessage];
     setMessages([...nextMessages, assistantMessage]);
-    setInput("");
-    setError("");
-    setPlusMenuOpen(false);
-    setIsSending(true);
-
-    const controller = new AbortController();
-    abortRef.current = controller;
+    setInput(""); setError(""); setPlusOpen(false); setModelOpen(false); setIsSending(true);
+    if (composerRef.current) composerRef.current.style.height = "auto";
+    const controller = new AbortController(); abortRef.current = controller;
     try {
       const response = await fetch(API_BASE + "/api/chat", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({
-          messages: nextMessages.map(({ role, content: text }) => ({ role, content: text })),
-        }),
+        method: "POST", headers: { "content-type": "application/json" },
+        body: JSON.stringify({ messages: nextMessages.map(({ role, content: text }) => ({ role, content: text })) }),
         signal: controller.signal,
       });
-
       if (!response.ok) {
         let message = "요청 실패 (" + response.status + ")";
-        try {
-          const body = (await response.json()) as { message?: string };
-          if (body.message) message = body.message;
-        } catch {
-          // Keep the HTTP status message when the response is not JSON.
-        }
+        try { const body = await response.json() as { message?: string }; if (body.message) message = body.message; }
+        catch (cause) { if (!(cause instanceof SyntaxError)) throw cause; }
         throw new Error(message);
       }
       if (!response.body) throw new Error("스트리밍 응답을 읽을 수 없어.");
-
-      const reader = response.body.getReader();
-      const decoder = new TextDecoder();
-      let buffer = "";
-      let answer = "";
-
+      const reader = response.body.getReader(); const decoder = new TextDecoder();
+      let buffer = ""; let answer = "";
       const consumeLine = (line: string): void => {
         if (!line.startsWith("data:")) return;
         const data = line.slice(5).trim();
         if (!data || data === "[DONE]") return;
         let chunk: ProviderChunk;
-        try {
-          chunk = JSON.parse(data) as ProviderChunk;
-        } catch (cause) {
-          throw new Error("모델 응답 형식이 올바르지 않아.", { cause });
-        }
+        try { chunk = JSON.parse(data) as ProviderChunk; }
+        catch (cause) { throw new Error("모델 응답 형식이 올바르지 않아.", { cause }); }
         const delta = chunk.choices?.[0]?.delta?.content;
         if (typeof delta === "string" && delta.length > 0) {
           answer += delta;
-          setMessages((current) => current.map((item) =>
-            item.id === assistantMessage.id ? { ...item, content: answer } : item
-          ));
+          setMessages((current) => current.map((item) => item.id === assistantMessage.id ? { ...item, content: answer } : item));
         }
       };
-
       while (true) {
         const { value, done } = await reader.read();
         buffer += decoder.decode(value, { stream: !done });
-        const lines = buffer.split("\n");
-        buffer = lines.pop() ?? "";
+        const lines = buffer.split("\n"); buffer = lines.pop() ?? "";
         for (const line of lines) consumeLine(line.replace(/\r$/, ""));
-        if (done) {
-          if (buffer) consumeLine(buffer.replace(/\r$/, ""));
-          break;
-        }
+        if (done) { if (buffer) consumeLine(buffer.replace(/\r$/, "")); break; }
       }
-
-      if (!answer) {
-        setMessages((current) => current.map((item) =>
-          item.id === assistantMessage.id
-            ? { ...item, content: "응답이 비어 있어. 서버의 모델 설정과 제공자 응답을 확인해 줘." }
-            : item
-        ));
-      }
+      if (!answer) setMessages((current) => current.map((item) => item.id === assistantMessage.id ? { ...item, content: "응답이 비어 있어. 서버의 모델 설정과 제공자 응답을 확인해 줘." } : item));
     } catch (cause) {
       if (cause instanceof Error && cause.name === "AbortError") {
-        setMessages((current) => current.map((item) =>
-          item.id === assistantMessage.id ? { ...item, content: item.content || "응답이 중지됐어." } : item
-        ));
-        return;
+        setMessages((current) => current.map((item) => item.id === assistantMessage.id ? { ...item, content: item.content || "응답이 중지됐어." } : item));
+      } else {
+        setError(cause instanceof Error ? cause.message : "알 수 없는 오류가 발생했어.");
+        setMessages((current) => current.filter((item) => item.id !== assistantMessage.id));
       }
-      const message = cause instanceof Error ? cause.message : "알 수 없는 오류가 발생했어.";
-      setError(message);
-      setMessages((current) => current.filter((item) => item.id !== assistantMessage.id));
-    } finally {
-      if (abortRef.current === controller) abortRef.current = null;
-      setIsSending(false);
-    }
-  }
-
-  function stopGeneration(): void {
-    abortRef.current?.abort();
+    } finally { if (abortRef.current === controller) abortRef.current = null; setIsSending(false); }
   }
 
   function startNewChat(): void {
     if (messages.length > 0 && !window.confirm("이 기기에 저장된 현재 대화를 삭제할까?")) return;
-    clearConversation();
-    setMessages([]);
-    setError("");
-    setStorageWarning(false);
-    setInput("");
+    abortRef.current?.abort(); clearConversation(); setMessages([]); setError(""); setStorageWarning(false); setInput("");
+    setSidebarOpen(false);
   }
-
-  function scrollToRepository(): void {
-    setPlusMenuOpen(false);
+  function scrollToAgent(): void {
+    setPlusOpen(false); setSidebarOpen(false);
     document.querySelector(".repo-workspace")?.scrollIntoView({ behavior: "smooth", block: "start" });
   }
-
   const activeModel = models.find((model) => model.active);
   const firstUserMessage = messages.find((message) => message.role === "user")?.content ?? "";
-  const conversationTitle = messages.length > 0
-    ? (firstUserMessage.slice(0, 42) || "대화")
-    : "새 대화";
+  const title = messages.length ? (firstUserMessage.slice(0, 34) || "대화") : "새 대화";
+  const filteredModels = models.filter((model) => (model.id + " " + model.provider).toLowerCase().includes(modelQuery.toLowerCase()));
 
   return (
-    <main className="app-shell">
-      <aside className="desktop-sidebar">
-        <div className="sidebar-main">
-          <a className="brand" href="/" aria-label="Independent AI 홈">
-            <span className="brand-mark" aria-hidden="true">&lt;/&gt;</span>
-            <span>Independent AI</span>
-          </a>
-          <button className="new-chat-button" type="button" onClick={startNewChat}>
-            <span aria-hidden="true">＋</span><span>새 대화</span><kbd>Ctrl K</kbd>
-          </button>
-          <nav className="sidebar-nav" aria-label="워크스페이스">
-            <button type="button" className="sidebar-nav-item active" onClick={() => conversationRef.current?.scrollTo({ top: 0, behavior: "smooth" })}>
-              <span aria-hidden="true">◷</span> 현재 대화
-            </button>
-            <button type="button" className="sidebar-nav-item" onClick={scrollToRepository}>
-              <span aria-hidden="true">▣</span> GitHub 저장소
-            </button>
-            <button type="button" className="sidebar-nav-item" onClick={scrollToRepository}>
-              <span aria-hidden="true">⌘</span> 코딩 작업 공간
-            </button>
-          </nav>
+    <main className="stitch-app">
+      <header className="stitch-header">
+        <div className="stitch-header-left">
+          <button className="icon-button" type="button" aria-label="사이드바 열기" onClick={() => setSidebarOpen(true)}>☰</button>
+          <div className="stitch-heading"><strong>{title}</strong><span>Independent-AI · main</span></div>
         </div>
-        <div className="sidebar-footer">
-          <div className="sidebar-repo"><span className="repo-dot" /><span>Independent-AI</span><span className="repo-branch">main</span></div>
-          <button className="sidebar-clear-button" type="button" onClick={startNewChat}>현재 대화 지우기</button>
+        <div className="stitch-header-actions">
+          <button className="icon-button" type="button" aria-label="새 대화 시작" onClick={startNewChat}>▱</button>
+          <button className="icon-button" type="button" aria-label="대화 추가 메뉴" onClick={() => setPlusOpen((v) => !v)}>⋮</button>
         </div>
-      </aside>
+      </header>
 
-      <div className="main-pane">
-        <header className="workspace-header">
-          <div className="workspace-heading">
-            <div className="mobile-brand"><span className="brand-mark" aria-hidden="true">&lt;/&gt;</span><span>Independent AI</span></div>
-            <div className="workspace-title-row">
-              <h1>{conversationTitle}</h1>
-            </div>
-          </div>
-          <div className="active-model">
-            <span>사용 중인 모델</span>
-            <strong>{activeModel?.id ?? "서버 기본 모델"}</strong>
-          </div>
-        </header>
-
-        <section className="conversation" aria-live="polite" ref={conversationRef}>
-          <div className="conversation-inner">
-            <RepositoryWorkspace apiBase={API_BASE} />
-            {messages.length === 0 ? (
-              <div className="welcome">
-                <div className="welcome-mark" aria-hidden="true">&lt;/&gt;</div>
-                <p className="eyebrow">INDEPENDENT INTELLIGENCE</p>
-                <h2>무엇을 함께 만들어 볼까?</h2>
-                <p className="welcome-copy">질문하고, 코드를 분석하고, 복잡한 작업을 단계별로 진행해 봐.</p>
-                <div className="suggestions">
-                  <button type="button" onClick={() => setInput("새 프로젝트의 아키텍처를 설계해 줘.")}><span>⌘</span> 프로젝트 설계</button>
-                  <button type="button" onClick={() => setInput("이 코드의 버그를 찾아서 원인과 수정안을 설명해 줘.")}><span>⌕</span> 코드 디버깅</button>
-                  <button type="button" onClick={() => setInput("복잡한 작업을 실행 가능한 단계로 나눠 줘.")}><span>◇</span> 작업 계획</button>
-                </div>
+      <section className="stitch-conversation" ref={conversationRef} aria-live="polite">
+        <div className="stitch-content">
+          {messages.length === 0 ? (
+            <section className="stitch-welcome">
+              <div className="stitch-welcome-brand"><span className="stitch-logo">⌘</span><span>Independent AI</span></div>
+              <h1>무엇을 함께 만들까요?</h1>
+              <p>특정 AI 제공자에 종속되지 않고, 원하는 모델로 대화하고 코드 에이전트에게 실제 저장소 작업을 맡길 수 있습니다.</p>
+              <div className="stitch-starters">
+                <button type="button" onClick={() => void sendMessage(undefined, "Fastify SSE 스트리밍 중 클라이언트 연결 종료 시 메모리 누수를 막는 패턴을 코드로 보여줘.")}><span>terminal</span><b>Fastify SSE 연결 종료 처리</b><small>스트리밍 중단 및 AbortController 정리 패턴</small></button>
+                <button type="button" onClick={() => { scrollToAgent(); }}><span>smart_toy</span><b>Agent로 저장소 작업</b><small>다중 파일 수정 및 Diff 검토 시작하기</small></button>
+                <button type="button" onClick={() => void sendMessage(undefined, "React 19에서 useOptimistic으로 채팅 메시지 전송 지연을 없애는 구조를 설명해줘.")}><span>code</span><b>React 19 낙관적 업데이트</b><small>전송 직후 UI 반영과 실패 롤백 처리</small></button>
               </div>
-            ) : (
-              <div className="message-list">
-                {messages.map((message) => (
-                  <article className={"message " + message.role} key={message.id}>
-                    <div className="message-avatar" aria-hidden="true">{message.role === "user" ? "Y" : "</>"}</div>
-                    <div className="message-body">
-                      <div className="message-role">{message.role === "user" ? "나" : "Independent AI"}</div>
-                      <div className="message-content">
-                        {message.content || (isSending ? <span className="typing">생각하는 중<span>.</span><span>.</span><span>.</span></span> : "")}
-                      </div>
-                    </div>
-                  </article>
-                ))}
-                <div ref={bottomRef} />
-              </div>
-            )}
-          </div>
-        </section>
-
-        <footer className="composer-wrap">
-          <div className="composer-inner">
-            {error && <p className="error-message" role="alert">{error}</p>}
-            {storageWarning && <p className="error-message">대화를 이 기기에 저장하지 못했어. 브라우저 저장 공간을 확인해 줘.</p>}
-            <div className="composer-shell">
-              {plusMenuOpen && (
-                <div className="plus-menu" role="menu" aria-label="추가 기능">
-                  <button type="button" className="plus-menu-item" role="menuitem" onClick={() => void loadAvailableModels()}>
-                    <span className="plus-menu-icon">◈</span><span>모델 선택</span><span className="plus-menu-arrow">›</span>
-                  </button>
-                  <div className="model-list" aria-live="polite">
-                    {modelsLoading && <p className="model-hint">사용 가능한 모델 확인 중…</p>}
-                    {modelsError && <p className="model-error">{modelsError}</p>}
-                    {!modelsLoading && !modelsError && models.length === 0 && <p className="model-hint">등록된 모델이 없어. 서버 모델 설정을 확인해 줘.</p>}
-                    {models.map((model) => (
-                      <div className={"model-row " + (model.active ? "active" : "")} key={model.id}>
-                        <span className="model-name">{model.id}</span>
-                        <span className="model-provider">{model.provider}</span>
-                        {model.active && <span className="model-active">사용 중</span>}
-                      </div>
-                    ))}
-                    <p className="model-hint">목록은 서버에서 제공된 설정이야. 현재 모델 전환은 지원하지 않아.</p>
-                  </div>
-                  <button type="button" className="plus-menu-item" role="menuitem" onClick={scrollToRepository}>
-                    <span className="plus-menu-icon">⌘</span><span>GitHub 저장소 연결</span><span className="plus-menu-arrow">↗</span>
-                  </button>
-                </div>
-              )}
-              <form className="composer" onSubmit={sendMessage}>
-                <button
-                  className={"plus-trigger " + (plusMenuOpen ? "open" : "")}
-                  type="button"
-                  aria-label="추가 기능 열기"
-                  aria-expanded={plusMenuOpen}
-                  onClick={() => {
-                    const nextOpen = !plusMenuOpen;
-                    setPlusMenuOpen(nextOpen);
-                    if (nextOpen && models.length === 0) void loadAvailableModels();
-                  }}
-                >{plusMenuOpen ? "×" : "+"}</button>
-                <textarea
-                  value={input}
-                  onChange={(event) => setInput(event.target.value)}
-                  onKeyDown={(event) => {
-                    if (event.key === "Enter" && !event.shiftKey) {
-                      event.preventDefault();
-                      event.currentTarget.form?.requestSubmit();
-                    }
-                  }}
-                  placeholder="Independent AI에게 메시지 보내기"
-                  rows={1}
-                  maxLength={12000}
-                  aria-label="메시지 입력"
-                />
-                {isSending ? (
-                  <button className="send-button stop-button" type="button" onClick={stopGeneration} aria-label="응답 중지">■</button>
-                ) : (
-                  <button className="send-button" type="submit" disabled={!input.trim()} aria-label="메시지 전송">↑</button>
-                )}
-              </form>
+            </section>
+          ) : (
+            <div className="stitch-messages">
+              {messages.map((message) => (
+                <article className={"stitch-message " + message.role} key={message.id}>
+                  {message.role === "user" ? (
+                    <div className="stitch-user-bubble">{message.content}</div>
+                  ) : (
+                    <>
+                      <div className="stitch-assistant-label"><span className="stitch-mini-logo">⌘</span><b>{activeModel?.id ?? "Independent AI"}</b><small>{isSending && !message.content ? "· 생성 중..." : "· 응답"}</small></div>
+                      <div className="stitch-answer">{message.content || (isSending ? <span className="typing">생각하는 중...</span> : "")}</div>
+                    </>
+                  )}
+                </article>
+              ))}
+              <div ref={bottomRef} />
             </div>
-            <p className="disclaimer">대화는 이 기기의 브라우저에 저장돼. Independent AI는 실수를 할 수 있어. 중요한 결과는 검증해 줘.</p>
+          )}
+          <div className="stitch-agent-anchor"><RepositoryWorkspace apiBase={API_BASE} /></div>
+        </div>
+      </section>
+
+      {(plusOpen || modelOpen) && <button className="stitch-dismiss" type="button" aria-label="메뉴 닫기" onClick={() => { setPlusOpen(false); setModelOpen(false); }} />}
+      {plusOpen && (
+        <div className="stitch-popover stitch-plus-popover" role="menu" aria-label="추가 기능 메뉴">
+          <button type="button" onClick={() => { setPlusOpen(false); scrollToAgent(); }}><span>smart_toy</span><b>에이전트 작업</b><small>브랜치 생성 및 다중 파일 수정 시작</small></button>
+          <button type="button" onClick={() => { setPlusOpen(false); scrollToAgent(); }}><span>folder</span><b>프로젝트 연결</b><small>GitHub 저장소 컨텍스트 추가</small></button>
+          <button type="button" onClick={() => { setPlusOpen(false); void loadModels(); setModelOpen(true); }}><span>neurology</span><b>모델 목록 보기</b><small>서버에 등록된 모델 확인</small></button>
+        </div>
+      )}
+      {modelOpen && (
+        <div className="stitch-popover stitch-model-popover" role="dialog" aria-label="AI 모델 목록">
+          <input value={modelQuery} onChange={(event) => setModelQuery(event.target.value)} placeholder="모델 이름 또는 제공자 검색..." />
+          {modelsLoading && <p>모델 목록 불러오는 중…</p>}
+          {modelsError && <p className="stitch-error">{modelsError}</p>}
+          {!modelsLoading && !modelsError && filteredModels.map((model) => <div className={"stitch-model-row " + (model.active ? "active" : "")} key={model.id}><div><b>{model.id}</b><small>{model.provider}</small></div>{model.active && <span>사용 중</span>}</div>)}
+          {!modelsLoading && !modelsError && models.length === 0 && <p>등록된 모델이 없어. 서버 모델 설정을 확인해 줘.</p>}
+          <small className="stitch-model-note">현재 모델 전환은 서버 설정에서 관리돼.</small>
+        </div>
+      )}
+
+      <footer className="stitch-composer-wrap">
+        {error && <p className="stitch-error" role="alert">{error}</p>}
+        {storageWarning && <p className="stitch-error">대화를 이 기기에 저장하지 못했어. 브라우저 저장 공간을 확인해 줘.</p>}
+        <form className="stitch-composer" onSubmit={(event) => void sendMessage(event)}>
+          <textarea ref={composerRef} value={input} rows={1} maxLength={12000} aria-label="메시지 입력" placeholder="메시지를 입력하거나 @로 코드를 참조하세요..." onChange={(event) => { setInput(event.target.value); event.currentTarget.style.height = "auto"; event.currentTarget.style.height = Math.min(event.currentTarget.scrollHeight, 120) + "px"; }} onKeyDown={(event) => { if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); event.currentTarget.form?.requestSubmit(); } }} />
+          <div className="stitch-composer-tools">
+            <div className="stitch-composer-left">
+              <button className="stitch-plus-button" type="button" aria-label="추가 기능 메뉴 열기" aria-expanded={plusOpen} onClick={() => { setPlusOpen((v) => !v); setModelOpen(false); }}>＋</button>
+              <button className="stitch-model-button" type="button" aria-expanded={modelOpen} onClick={() => { setModelOpen((v) => !v); setPlusOpen(false); if (!models.length) void loadModels(); }}><span>neurology</span>{activeModel?.id ?? "서버 기본 모델"}<span>⌄</span></button>
+            </div>
+            {isSending ? <button className="stitch-send-button stop" type="button" aria-label="응답 중지" onClick={() => abortRef.current?.abort()}>■</button> : <button className="stitch-send-button" type="submit" disabled={!input.trim()} aria-label="메시지 전송">↑</button>}
           </div>
-        </footer>
-      </div>
+        </form>
+      </footer>
+
+      {sidebarOpen && (
+        <div className="stitch-sidebar-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setSidebarOpen(false); }}>
+          <aside className="stitch-sidebar" aria-label="메인 내비게이션">
+            <div className="stitch-sidebar-head"><b><span>⌘</span> Independent AI</b><button className="icon-button" type="button" aria-label="사이드바 닫기" onClick={() => setSidebarOpen(false)}>×</button></div>
+            <nav>
+              <button type="button" onClick={() => setSidebarOpen(false)}>▧　이미지</button>
+              <button type="button" onClick={() => setSidebarOpen(false)}>▤　라이브러리</button>
+              <button type="button" onClick={() => setSidebarOpen(false)}>☷　맞춤 설정</button>
+              <button type="button" onClick={scrollToAgent}>▣　프로젝트</button>
+              <button type="button" onClick={scrollToAgent}>⌘　원격 작업</button>
+            </nav>
+            <div className="stitch-sidebar-section"><small>고정됨</small><button type="button" onClick={() => setSidebarOpen(false)}>{title}</button><button type="button" onClick={scrollToAgent}>GitHub 저장소 에이전트 작업</button></div>
+            <div className="stitch-sidebar-bottom"><button type="button" onClick={startNewChat}>＋　새 채팅</button><span>설정</span></div>
+          </aside>
+        </div>
+      )}
     </main>
   );
 }
